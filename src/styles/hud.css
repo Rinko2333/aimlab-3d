@@ -1,0 +1,68 @@
+/* ===== HUD ===== */
+.hud{
+  position:absolute;top:0;left:0;right:0;padding:16px 24px;
+  display:flex;justify-content:space-between;align-items:flex-start;
+  z-index:10;pointer-events:none;
+}
+.hud.hidden{display:none;}
+.hud-left,.hud-right{display:flex;gap:24px;}
+.hud-stat{display:flex;flex-direction:column;text-shadow:0 2px 16px rgba(0,0,0,.55);}
+.hud-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+.hud-value{font-size:22px;font-weight:760;font-variant-numeric:tabular-nums;}
+.hud-value.accent{color:var(--accent);}
+.hud-value.green{color:var(--green);}
+.hud-value.yellow{color:var(--yellow);}
+
+/* ===== Countdown ===== */
+.countdown{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:120px;font-weight:850;color:var(--accent);z-index:50;
+  text-shadow:0 0 40px rgba(0,217,255,.55);pointer-events:none;
+}
+
+/* ===== Crosshair ===== */
+.crosshair{
+  position:absolute;left:50%;top:50%;width:52px;height:52px;transform:translate(-50%,-50%);
+  z-index:11;pointer-events:none;color:var(--accent);filter:drop-shadow(0 0 8px rgba(0,217,255,.32));
+}
+.crosshair.hidden{display:none;}
+.crosshair::before,.crosshair::after{content:'';position:absolute;background:currentColor;border-radius:2px;}
+.crosshair.cross::before{left:24px;top:8px;width:4px;height:36px;box-shadow:0 0 0 1px rgba(0,0,0,.15);}
+.crosshair.cross::after{left:8px;top:24px;width:36px;height:4px;box-shadow:0 0 0 1px rgba(0,0,0,.15);}
+.crosshair.dot::before{left:22px;top:22px;width:8px;height:8px;border-radius:50%;}
+.crosshair.dot::after{display:none;}
+.crosshair.circle::before{left:12px;top:12px;width:28px;height:28px;border:3px solid currentColor;background:transparent;border-radius:50%;}
+.crosshair.circle::after{left:24px;top:24px;width:4px;height:4px;border-radius:50%;}
+.crosshair.t::before{left:10px;top:13px;width:32px;height:4px;}
+.crosshair.t::after{left:24px;top:13px;width:4px;height:25px;}
+
+/* ===== Hit Marker ===== */
+.hit-marker{
+  position:absolute;left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-50%) scale(.75);
+  z-index:12;pointer-events:none;opacity:0;color:#fff;transition:opacity .08s,transform .08s;
+}
+.hit-marker.show{opacity:1;transform:translate(-50%,-50%) scale(1);}
+.hit-marker::before,.hit-marker::after{content:'';position:absolute;left:16px;top:2px;width:3px;height:30px;background:currentColor;border-radius:2px;}
+.hit-marker::before{transform:rotate(45deg);}
+.hit-marker::after{transform:rotate(-45deg);}
+
+/* ===== Hint ===== */
+.hint{
+  position:absolute;bottom:24px;left:50%;transform:translateX(-50%);
+  color:var(--muted);font-size:13px;z-index:10;pointer-events:none;
+  text-align:center;text-shadow:0 2px 14px rgba(0,0,0,.7);
+}
+.hint.hidden{display:none;}
+.hint kbd{
+  background:rgba(26,35,48,.9);border:1px solid var(--border);border-radius:4px;
+  padding:2px 8px;font-family:monospace;font-size:12px;color:var(--text);
+}
+
+/* ===== Error Overlay ===== */
+.error-overlay{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  z-index:200;background:rgba(9,13,19,.96);color:var(--text);font-size:16px;
+  text-align:center;padding:40px;
+}
+.error-overlay .error-icon{font-size:48px;margin-bottom:16px;}
+.error-overlay .error-msg{max-width:400px;line-height:1.6;}
