@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AimLab 3D - 射击训练场</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  :root{
+    --bg:#090d13;--panel:#121821;--panel2:#1a2330;--accent:#00d9ff;--accent2:#ff3d81;
+    --green:#22c55e;--red:#ef4444;--yellow:#f59e0b;--text:#e8eef7;--muted:#8695aa;
+    --border:#283548;
+  }
+  body{
+    background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;
+    overflow:hidden;height:100vh;user-select:none;
+  }
+  #game-container{position:relative;width:100vw;height:100vh;overflow:hidden;background:#090d13;}
+  canvas{display:block;width:100%;height:100%;cursor:none;}
+
+  #menu{
+    position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;z-index:100;
+    background:
+      linear-gradient(180deg,rgba(9,13,19,.54),rgba(9,13,19,.96)),
+      radial-gradient(circle at 50% 36%,rgba(0,217,255,.24),transparent 34%),
+      radial-gradient(circle at 24% 70%,rgba(255,61,129,.16),transparent 30%),
+      #090d13;
+  }
+  #menu.hidden{display:none;}
+  .logo{
+    font-size:clamp(42px,7vw,72px);font-weight:850;letter-spacing:6px;margin-bottom:8px;
+    background:linear-gradient(135deg,var(--accent),#fff,var(--accent2));
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;
+  }
+  .subtitle{color:var(--muted);font-size:16px;margin-bottom:36px;letter-spacing:3px;}
+  .mode-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:620px;width:min(92vw,620px);}
+  .mode-card{
+    background:rgba(18,24,33,.88);border:1px solid var(--border);border-radius:8px;
+    padding:20px;cursor:pointer;transition:all .18s;text-align:left;position:relative;overflow:hidden;
+  }
+  .mode-card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 10px 28px rgba(0,217,255,.14);}
+  .mode-card.active{background:rgba(26,35,48,.96);border-color:var(--accent);}
+  .mode-card::before{content:'';position:absolute;top:0;left:0;width:4px;height:100%;background:var(--accent);opacity:0;transition:opacity .18s;}
+  .mode-card.active::before,.mode-card:hover::before{opacity:1;}
+  .mode-icon{font-size:26px;margin-bottom:8px;line-height:1;}
+  .mode-title{font-size:18px;font-weight:650;margin-bottom:5px;}
+  .mode-desc{font-size:13px;color:var(--muted);line-height:1.45;}
+
+  .settings{
+    margin-top:24px;display:flex;gap:22px;flex-wrap:wrap;justify-content:center;
+    max-width:720px;width:min(92vw,720px);
+  }
+  .setting-group{display:flex;flex-direction:column;gap:7px;align-items:center;}
+  .setting-label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+  .setting-row{display:flex;gap:6px;}
+  .btn{
+    background:rgba(26,35,48,.96);border:1px solid var(--border);color:var(--text);
+    min-height:32px;padding:6px 13px;border-radius:6px;cursor:pointer;font-size:13px;transition:all .15s;
+  }
+  .btn:hover{border-color:var(--accent);}
+  .btn.active{background:var(--accent);color:#001018;border-color:var(--accent);font-weight:700;}
+  .btn-big{
+    background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;color:#fff;
+    padding:14px 48px;border-radius:8px;cursor:pointer;font-size:16px;font-weight:750;
+    margin-top:28px;letter-spacing:2px;transition:all .2s;
+  }
+  .btn-big:hover{transform:scale(1.04);box-shadow:0 0 28px rgba(0,217,255,.32);}
+
+  #hud{
+    position:absolute;top:0;left:0;right:0;padding:16px 24px;
+    display:flex;justify-content:space-between;align-items:flex-start;
+    z-index:10;pointer-events:none;
+  }
+  #hud.hidden{display:none;}
+  .hud-left,.hud-right{display:flex;gap:24px;}
+  .hud-stat{display:flex;flex-direction:column;text-shadow:0 2px 16px rgba(0,0,0,.55);}
+  .hud-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+  .hud-value{font-size:22px;font-weight:760;font-variant-numeric:tabular-nums;}
+  .hud-value.accent{color:var(--accent);}
+  .hud-value.green{color:var(--green);}
+  .hud-value.yellow{color:var(--yellow);}
+
+  #countdown{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:120px;font-weight:850;color:var(--accent);z-index:50;
+    text-shadow:0 0 40px rgba(0,217,255,.55);pointer-events:none;
+  }
+  #countdown.hidden{display:none;}
+
+  #results{
+    position:absolute;inset:0;display:none;flex-direction:column;
+    align-items:center;justify-content:center;z-index:100;
+    background:rgba(9,13,19,.92);backdrop-filter:blur(8px);
+  }
+  #results.show{display:flex;}
+  .results-title{font-size:36px;font-weight:850;margin-bottom:28px;}
+  .results-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-bottom:22px;width:min(92vw,560px);}
+  .result-card{
+    background:rgba(18,24,33,.92);border:1px solid var(--border);border-radius:8px;
+    padding:18px;text-align:center;
+  }
+  .result-label{font-size:12px;color:var(--muted);text-transform:uppercase;margin-bottom:8px;letter-spacing:1px;}
+  .result-value{font-size:31px;font-weight:850;}
+  .btn-back{
+    background:var(--panel2);border:1px solid var(--border);color:var(--text);
+    padding:12px 36px;border-radius:8px;cursor:pointer;font-size:15px;font-weight:650;
+  }
+  .btn-back:hover{border-color:var(--accent);color:var(--accent);}
+
+  #crosshair{
+    position:absolute;left:50%;top:50%;width:52px;height:52px;transform:translate(-50%,-50%);
+    z-index:11;pointer-events:none;color:var(--accent);filter:drop-shadow(0 0 8px rgba(0,217,255,.32));
+  }
+  #crosshair.hidden{display:none;}
+  #crosshair::before,#crosshair::after{content:'';position:absolute;background:currentColor;border-radius:2px;}
+  #crosshair.cross::before{left:24px;top:8px;width:4px;height:36px;box-shadow:0 0 0 1px rgba(0,0,0,.15);}
+  #crosshair.cross::after{left:8px;top:24px;width:36px;height:4px;box-shadow:0 0 0 1px rgba(0,0,0,.15);}
+  #crosshair.dot::before{left:22px;top:22px;width:8px;height:8px;border-radius:50%;}
+  #crosshair.dot::after{display:none;}
+  #crosshair.circle::before{left:12px;top:12px;width:28px;height:28px;border:3px solid currentColor;background:transparent;border-radius:50%;}
+  #crosshair.circle::after{left:24px;top:24px;width:4px;height:4px;border-radius:50%;}
+  #crosshair.t::before{left:10px;top:13px;width:32px;height:4px;}
+  #crosshair.t::after{left:24px;top:13px;width:4px;height:25px;}
+
+  .hit-marker{
+    position:absolute;left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-50%) scale(.75);
+    z-index:12;pointer-events:none;opacity:0;color:#fff;transition:opacity .08s,transform .08s;
+  }
+  .hit-marker.show{opacity:1;transform:translate(-50%,-50%) scale(1);}
+  .hit-marker::before,.hit-marker::after{content:'';position:absolute;left:16px;top:2px;width:3px;height:30px;background:currentColor;border-radius:2px;}
+  .hit-marker::before{transform:rotate(45deg);}
+  .hit-marker::after{transform:rotate(-45deg);}
+
+  .hint{
+    position:absolute;bottom:24px;left:50%;transform:translateX(-50%);
+    color:var(--muted);font-size:13px;z-index:10;pointer-events:none;
+    text-align:center;text-shadow:0 2px 14px rgba(0,0,0,.7);
+  }
+  .hint.hidden{display:none;}
+  .hint kbd{
+    background:rgba(26,35,48,.9);border:1px solid var(--border);border-radius:4px;
+    padding:2px 8px;font-family:monospace;font-size:12px;color:var(--text);
+  }
+
+  @media (max-width:680px){
+    .mode-grid{grid-template-columns:1fr;}
+    .hud-left,.hud-right{gap:12px;}
+    #hud{padding:12px;}
+    .hud-value{font-size:18px;}
+    .results-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div id="game-container">
+  <canvas id="game"></canvas>
+  <div id="crosshair" class="hidden cross"></div>
+  <div id="hit-marker" class="hit-marker"></div>
+
+  <div id="hud" class="hidden">
+    <div class="hud-left">
+      <div class="hud-stat"><span class="hud-label">得分</span><span class="hud-value accent" id="hud-score">0</span></div>
+      <div class="hud-stat"><span class="hud-label">命中</span><span class="hud-value green" id="hud-hits">0</span></div>
+      <div class="hud-stat"><span class="hud-label">命中率</span><span class="hud-value" id="hud-accuracy">0%</span></div>
+    </div>
+    <div class="hud-right">
+      <div class="hud-stat"><span class="hud-label">连击</span><span class="hud-value yellow" id="hud-combo">0</span></div>
+      <div class="hud-stat"><span class="hud-label">时间</span><span class="hud-value" id="hud-time">60</span></div>
+    </div>
+  </div>
+
+  <div id="countdown" class="hidden"></div>
+
+  <div id="results">
+    <div class="results-title" id="results-title">训练完成</div>
+    <div class="results-grid">
+      <div class="result-card"><div class="result-label">最终得分</div><div class="result-value" id="r-score" style="color:var(--accent)">0</div></div>
+      <div class="result-card"><div class="result-label">命中率</div><div class="result-value" id="r-accuracy" style="color:var(--green)">0%</div></div>
+      <div class="result-card"><div class="result-label">平均反应</div><div class="result-value" id="r-avg-react" style="color:var(--yellow)">0ms</div></div>
+    </div>
+    <div class="results-grid">
+      <div class="result-card"><div class="result-label">总命中</div><div class="result-value" id="r-hits">0</div></div>
+      <div class="result-card"><div class="result-label">总射击</div><div class="result-value" id="r-shots">0</div></div>
+      <div class="result-card"><div class="result-label">最高连击</div><div class="result-value" id="r-max-combo">0</div></div>
+    </div>
+    <button class="btn-back" onclick="backToMenu()">返回菜单</button>
+  </div>
+
+  <div class="hint hidden" id="hint"><kbd>鼠标移动</kbd> 瞄准 &nbsp; <kbd>左键</kbd> 射击/锁定鼠标 &nbsp; <kbd>Esc</kbd> 返回菜单</div>
+
+  <div id="menu">
+    <div class="logo">AIMLAB 3D</div>
+    <div class="subtitle">三维射击训练场</div>
+    <div class="mode-grid" id="mode-grid"></div>
+    <div class="settings" id="settings"></div>
+    <button class="btn-big" id="start-btn" onclick="startGame()">开始训练</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+const MODES = [
+  {id:'grid',icon:'◎',title:'网格射击',desc:'6个 3D 靶球同时出现，全部命中后刷新'},
+  {id:'flick',icon:'⚡',title:'快速反应',desc:'单个靶球随机出现，考验甩枪速度'},
+  {id:'tracking',icon:'~',title:'追踪目标',desc:'移动靶球，持续命中加分'},
+  {id:'precise',icon:'⊕',title:'精准射击',desc:'更小靶球，考验中心点控制'},
+  {id:'speed',icon:'⏱',title:'限时爆发',desc:'60秒内尽可能多命中'},
+  {id:'spiders',icon:'◇',title:'收缩挑战',desc:'靶球会缩小消失，手要快'},
+];
+
+const DIFFICULTIES = {
+  easy:{label:'简单',targetSize:0.82,spawnRate:1200,targetSpeed:1.1,life:3400},
+  normal:{label:'普通',targetSize:0.58,spawnRate:1000,targetSpeed:1.8,life:2400},
+  hard:{label:'困难',targetSize:0.42,spawnRate:820,targetSpeed:2.5,life:1700},
+  insane:{label:'噩梦',targetSize:0.3,spawnRate:620,targetSpeed:3.2,life:1150},
+};
+
+let settings = {
+  mode:'grid',
+  difficulty:'normal',
+  crosshairColor:'#00d9ff',
+  crosshairStyle:'cross',
+  crosshairSize:14,
+  duration:60,
+  sensitivity:0.0022,
+};
+
+const canvas = document.getElementById('game');
+const container = document.getElementById('game-container');
+const crosshair = document.getElementById('crosshair');
+const hitMarker = document.getElementById('hit-marker');
+
+let renderer, scene, camera, targetGroup, particleGroup, raycaster, center, clock;
+let W=window.innerWidth,H=window.innerHeight;
+let yaw=0,pitch=0,lastFrame=0;
+let roomMaterials={};
+
+let state = freshState();
+
+function freshState(){
+  return {
+    playing:false, targets:[], particles:[],
+    score:0,hits:0,shots:0,combo:0,maxCombo:0,
+    reactionTimes:[],startTime:0,timeLeft:60,lastSpawn:0,
+  };
+}
+
+function ensureThree(){
+  if(!window.THREE){
+    alert('Three.js 加载失败。部署到 GitHub Pages/Vercel 后请确认可以访问 CDN。');
+    return false;
+  }
+  return true;
+}
+
+function init3D(){
+  if(renderer)return;
+  raycaster = new THREE.Raycaster();
+  center = new THREE.Vector2(0,0);
+  clock = new THREE.Clock();
+  renderer = new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.setSize(W,H,true);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x090d13);
+  scene.fog = new THREE.Fog(0x090d13,8,26);
+
+  camera = new THREE.PerspectiveCamera(72,W/H,0.1,80);
+  camera.position.set(0,1.65,7.6);
+  camera.rotation.order = 'YXZ';
+
+  targetGroup = new THREE.Group();
+  particleGroup = new THREE.Group();
+  scene.add(targetGroup,particleGroup);
+
+  const hemi = new THREE.HemisphereLight(0x9bdcff,0x18202b,1.7);
+  scene.add(hemi);
+  const key = new THREE.DirectionalLight(0xffffff,2.1);
+  key.position.set(4,8,6);
+  scene.add(key);
+  const rim = new THREE.PointLight(0x00d9ff,18,22);
+  rim.position.set(-5,4,4);
+  scene.add(rim);
+
+  buildArena();
+  resize();
+  renderMenuPreview();
+}
+
+function buildArena(){
+  const floorMat = new THREE.MeshStandardMaterial({color:0x111923,roughness:.82,metalness:.08});
+  const wallMat = new THREE.MeshStandardMaterial({color:0x141e2b,roughness:.9,metalness:.05});
+  const lineMat = new THREE.LineBasicMaterial({color:0x294057,transparent:true,opacity:.62});
+  roomMaterials.floor = floorMat;
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(18,28),floorMat);
+  floor.rotation.x = -Math.PI/2;
+  floor.position.z = -5;
+  scene.add(floor);
+
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(18,7),wallMat);
+  back.position.set(0,3,-14);
+  scene.add(back);
+
+  const left = new THREE.Mesh(new THREE.PlaneGeometry(28,7),wallMat);
+  left.rotation.y = Math.PI/2;
+  left.position.set(-9,3,-5);
+  scene.add(left);
+
+  const right = new THREE.Mesh(new THREE.PlaneGeometry(28,7),wallMat);
+  right.rotation.y = -Math.PI/2;
+  right.position.set(9,3,-5);
+  scene.add(right);
+
+  const grid = new THREE.GridHelper(18,18,0x395067,0x223044);
+  grid.position.z = -5;
+  scene.add(grid);
+
+  for(let x=-8;x<=8;x+=2){
+    const g = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(x,.02,6),new THREE.Vector3(x,.02,-14),
+    ]);
+    scene.add(new THREE.Line(g,lineMat));
+  }
+  for(let y=.8;y<=5.6;y+=1.2){
+    const g = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-8.5,y,-13.96),new THREE.Vector3(8.5,y,-13.96),
+    ]);
+    scene.add(new THREE.Line(g,lineMat));
+  }
+}
+
+function resize(){
+  W=container.clientWidth||window.innerWidth;
+  H=container.clientHeight||window.innerHeight;
+  if(renderer){
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+    renderer.setSize(W,H,true);
+    camera.aspect=W/H;
+    camera.updateProjectionMatrix();
+  }
+}
+window.addEventListener('resize',resize);
+
+function buildMenu(){
+  const grid = document.getElementById('mode-grid');
+  grid.innerHTML = MODES.map(m=>`
+    <div class="mode-card ${m.id===settings.mode?'active':''}" data-mode="${m.id}" onclick="selectMode('${m.id}')">
+      <div class="mode-icon">${m.icon}</div>
+      <div class="mode-title">${m.title}</div>
+      <div class="mode-desc">${m.desc}</div>
+    </div>`).join('');
+
+  const s = document.getElementById('settings');
+  s.innerHTML = `
+    <div class="setting-group">
+      <span class="setting-label">难度</span>
+      <div class="setting-row" id="diff-row">
+        ${Object.entries(DIFFICULTIES).map(([k,v])=>`<button class="btn ${k===settings.difficulty?'active':''}" data-diff="${k}" onclick="setDiff('${k}')">${v.label}</button>`).join('')}
+      </div>
+    </div>
+    <div class="setting-group">
+      <span class="setting-label">准星样式</span>
+      <div class="setting-row" id="ch-style-row">
+        ${['cross','dot','circle','t'].map(st=>`<button class="btn ${st===settings.crosshairStyle?'active':''}" data-value="${st}" onclick="setCHStyle('${st}')">${st}</button>`).join('')}
+      </div>
+    </div>
+    <div class="setting-group">
+      <span class="setting-label">准星颜色</span>
+      <div class="setting-row" id="ch-color-row">
+        ${['#00d9ff','#22c55e','#ef4444','#f59e0b','#e8eef7','#ff3d81'].map(c=>`<button class="btn ${c===settings.crosshairColor?'active':''}" data-value="${c}" style="color:${c}" onclick="setCHColor('${c}')">●</button>`).join('')}
+      </div>
+    </div>
+    <div class="setting-group">
+      <span class="setting-label">时长</span>
+      <div class="setting-row" id="dur-row">
+        ${[30,60,120].map(d=>`<button class="btn ${d===settings.duration?'active':''}" data-value="${d}" onclick="setDur(${d})">${d}s</button>`).join('')}
+      </div>
+    </div>
+    <div class="setting-group">
+      <span class="setting-label">灵敏度</span>
+      <div class="setting-row" id="sens-row">
+        ${[
+          ['low','低',0.00155],
+          ['mid','中',0.0022],
+          ['high','高',0.0031],
+        ].map(([id,label,val])=>`<button class="btn ${val===settings.sensitivity?'active':''}" data-value="${val}" onclick="setSensitivity(${val})">${label}</button>`).join('')}
+      </div>
+    </div>
+  `;
+}
+function selectMode(id){
+  settings.mode=id;
+  document.querySelectorAll('.mode-card').forEach(c=>c.classList.toggle('active',c.dataset.mode===id));
+}
+function setDiff(k){settings.difficulty=k;refreshBtns('diff-row','diff',k);}
+function setCHStyle(s){settings.crosshairStyle=s;refreshBtns('ch-style-row','value',s);applyCrosshair();}
+function setCHColor(c){settings.crosshairColor=c;refreshBtns('ch-color-row','value',c);applyCrosshair();}
+function setDur(d){settings.duration=d;refreshBtns('dur-row','value',String(d));}
+function setSensitivity(v){settings.sensitivity=v;refreshBtns('sens-row','value',String(v));}
+function refreshBtns(rowId,attr,val){
+  const row=document.getElementById(rowId);
+  if(!row)return;
+  row.querySelectorAll('.btn').forEach(b=>b.classList.toggle('active',b.dataset[attr]===String(val)));
+}
+function applyCrosshair(){
+  const isHidden = crosshair.classList.contains('hidden');
+  crosshair.className = `${isHidden?'hidden ':''}${settings.crosshairStyle}`;
+  crosshair.style.color = settings.crosshairColor;
+  crosshair.style.width = `${settings.crosshairSize*3.7}px`;
+  crosshair.style.height = `${settings.crosshairSize*3.7}px`;
+}
+
+function startGame(){
+  if(!ensureThree())return;
+  init3D();
+  document.getElementById('menu').classList.add('hidden');
+  document.getElementById('results').classList.remove('show');
+  clearTargets();
+  clearParticles();
+  resetView();
+  tryLockPointer();
+
+  const cd=document.getElementById('countdown');
+  cd.classList.remove('hidden');
+  let n=3;
+  cd.textContent=n;
+  const tick=()=>{
+    n--;
+    if(n>0){cd.textContent=n;setTimeout(tick,700);}
+    else if(n===0){cd.textContent='GO';setTimeout(tick,600);}
+    else{
+      cd.classList.add('hidden');
+      beginGame();
+    }
+  };
+  setTimeout(tick,700);
+}
+
+function beginGame(){
+  state=freshState();
+  state.playing=true;
+  state.startTime=performance.now();
+  state.timeLeft=settings.duration;
+  clock.getDelta();
+  lastFrame=performance.now();
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('hint').classList.remove('hidden');
+  applyCrosshair();
+  crosshair.classList.remove('hidden');
+  updateHUD();
+  if(settings.mode==='grid') spawnGrid();
+  requestAnimationFrame(loop);
+}
+
+function endGame(){
+  state.playing=false;
+  document.exitPointerLock?.();
+  crosshair.classList.add('hidden');
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('hint').classList.add('hidden');
+  clearTargets();
+  clearParticles();
+  const acc = state.shots>0?Math.round(state.hits/state.shots*100):0;
+  const avgReact = state.reactionTimes.length?Math.round(state.reactionTimes.reduce((a,b)=>a+b,0)/state.reactionTimes.length):0;
+  document.getElementById('r-score').textContent=state.score;
+  document.getElementById('r-accuracy').textContent=acc+'%';
+  document.getElementById('r-avg-react').textContent=avgReact+'ms';
+  document.getElementById('r-hits').textContent=state.hits;
+  document.getElementById('r-shots').textContent=state.shots;
+  document.getElementById('r-max-combo').textContent=state.maxCombo;
+  document.getElementById('results').classList.add('show');
+  renderMenuPreview();
+}
+
+function backToMenu(){
+  state.playing=false;
+  document.exitPointerLock?.();
+  crosshair.classList.add('hidden');
+  document.getElementById('results').classList.remove('show');
+  document.getElementById('menu').classList.remove('hidden');
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('hint').classList.add('hidden');
+  clearTargets();
+  clearParticles();
+  renderMenuPreview();
+}
+
+function tryLockPointer(){
+  if(document.pointerLockElement!==canvas){
+    canvas.requestPointerLock?.();
+  }
+}
+
+function spawnTarget(pos,sizeOverride){
+  const diff=DIFFICULTIES[settings.difficulty];
+  const radius=sizeOverride||diff.targetSize;
+  const position=pos||randomTargetPosition(radius);
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color:0xef4444,emissive:0x55070d,roughness:.32,metalness:.08,
+  });
+  const coreMat = new THREE.MeshStandardMaterial({
+    color:0xffffff,emissive:0x222222,roughness:.18,metalness:.02,
+  });
+  const ringMat = new THREE.MeshBasicMaterial({color:0x00d9ff,transparent:true,opacity:.32});
+
+  const group = new THREE.Group();
+  group.position.copy(position);
+  group.userData.isTarget = true;
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(radius,32,24),bodyMat);
+  body.userData.targetGroup = group;
+  const core = new THREE.Mesh(new THREE.SphereGeometry(radius*.34,24,16),coreMat);
+  core.position.z = radius*.72;
+  core.userData.targetGroup = group;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(radius*1.12,radius*.045,12,72),ringMat);
+  ring.userData.targetGroup = group;
+
+  group.add(body,core,ring);
+  targetGroup.add(group);
+
+  const t={
+    group,body,core,ring,radius,maxRadius:radius,born:performance.now(),
+    life:diff.life,hit:false,expired:false,shrinkStart:null,
+    velocity:new THREE.Vector3(),type:'normal',
+  };
+  group.userData.targetRef = t;
+  body.userData.targetRef = t;
+  core.userData.targetRef = t;
+  ring.userData.targetRef = t;
+
+  if(settings.mode==='tracking'){
+    t.type='tracking';
+    t.life=999999;
+    t.velocity.set((Math.random()-.5)*diff.targetSpeed*2,(Math.random()-.5)*diff.targetSpeed*.85,(Math.random()-.5)*diff.targetSpeed*.75);
+  }
+  if(settings.mode==='spiders'){
+    t.shrinkStart=performance.now();
+  }
+
+  state.targets.push(t);
+}
+
+function randomTargetPosition(radius){
+  const z=-12+Math.random()*9.2;
+  const spread=THREE.MathUtils.mapLinear(z,-12,-2.8,6.8,3.2);
+  const x=-spread+Math.random()*spread*2;
+  const y=1.0+radius+Math.random()*3.4;
+  return new THREE.Vector3(x,y,z);
+}
+
+function spawnGrid(){
+  clearTargets();
+  const diff=DIFFICULTIES[settings.difficulty];
+  const positions=[
+    [-4.7,3.8,-9.8],[0,3.95,-11.2],[4.7,3.8,-9.8],
+    [-4.3,1.8,-7.2],[0,1.65,-8.8],[4.3,1.8,-7.2],
+  ];
+  positions.forEach(p=>spawnTarget(new THREE.Vector3(p[0],p[1],p[2]),diff.targetSize));
+}
+
+function maybeSpawn(now){
+  const diff=DIFFICULTIES[settings.difficulty];
+  const alive=state.targets.filter(t=>!t.hit&&!t.expired).length;
+  if(settings.mode==='flick'||settings.mode==='precise'){
+    if(alive===0 && now-state.lastSpawn>diff.spawnRate){
+      spawnTarget(undefined,settings.mode==='precise'?diff.targetSize*.72:diff.targetSize);
+      state.lastSpawn=now;
+    }
+  }else if(settings.mode==='speed'){
+    if(alive<4 && now-state.lastSpawn>diff.spawnRate){
+      spawnTarget();
+      state.lastSpawn=now;
+    }
+  }else if(settings.mode==='spiders'){
+    if(alive<5 && now-state.lastSpawn>diff.spawnRate){
+      spawnTarget();
+      state.lastSpawn=now;
+    }
+  }else if(settings.mode==='tracking'){
+    while(state.targets.filter(t=>!t.hit&&!t.expired).length<2){
+      spawnTarget();
+    }
+  }
+}
+
+function loop(now){
+  if(!state.playing)return;
+  const dt=Math.min(.05,(now-lastFrame)/1000 || clock.getDelta());
+  lastFrame=now;
+
+  state.timeLeft = settings.duration - (now-state.startTime)/1000;
+  if(state.timeLeft<=0){
+    state.timeLeft=0;
+    updateHUD();
+    endGame();
+    return;
+  }
+  updateHUD();
+  maybeSpawn(now);
+  updateTargets(now,dt);
+  updateParticles(dt);
+  renderer.render(scene,camera);
+  requestAnimationFrame(loop);
+}
+
+function updateTargets(now,dt){
+  const bounds={x:7.4,yMin:.9,yMax:5.3,zMin:-13,zMax:-2.3};
+  for(const t of state.targets){
+    if(t.hit||t.expired)continue;
+    t.group.lookAt(camera.position);
+    t.group.rotation.z += now*.0008;
+
+    if(t.type==='tracking'){
+      t.group.position.addScaledVector(t.velocity,dt);
+      if(Math.abs(t.group.position.x)>bounds.x){t.velocity.x*=-1;t.group.position.x=THREE.MathUtils.clamp(t.group.position.x,-bounds.x,bounds.x);}
+      if(t.group.position.y<bounds.yMin||t.group.position.y>bounds.yMax){t.velocity.y*=-1;t.group.position.y=THREE.MathUtils.clamp(t.group.position.y,bounds.yMin,bounds.yMax);}
+      if(t.group.position.z<bounds.zMin||t.group.position.z>bounds.zMax){t.velocity.z*=-1;t.group.position.z=THREE.MathUtils.clamp(t.group.position.z,bounds.zMin,bounds.zMax);}
+    }
+
+    if(t.shrinkStart){
+      const p=(now-t.shrinkStart)/t.life;
+      const scale=Math.max(0,1-p);
+      t.group.scale.setScalar(scale);
+      t.radius=t.maxRadius*scale;
+      if(scale<=.05)t.expired=true;
+    }else if(t.type!=='tracking' && now-t.born>t.life){
+      t.expired=true;
+    }
+  }
+  removeExpiredTargets();
+  if(settings.mode==='grid' && state.targets.length===0){
+    spawnGrid();
+  }
+}
+
+function shoot(){
+  if(!state.playing)return;
+  if(document.pointerLockElement!==canvas){
+    tryLockPointer();
+  }
+  state.shots++;
+  camera.updateMatrixWorld(true);
+  targetGroup.updateMatrixWorld(true);
+  raycaster.setFromCamera(center,camera);
+  const meshes=[];
+  state.targets.forEach(t=>{
+    if(!t.hit&&!t.expired)meshes.push(t.body,t.core);
+  });
+  const hits=raycaster.intersectObjects(meshes,false);
+  if(hits.length){
+    hitTarget(hits[0].object.userData.targetRef || hits[0].object.parent?.userData.targetRef);
+  }else{
+    state.combo=0;
+    spawnMuzzleRay(false);
+  }
+  updateHUD();
+}
+
+function hitTarget(t){
+  if(!t||t.hit)return;
+  t.hit=true;
+  state.hits++;
+  state.combo++;
+  state.maxCombo=Math.max(state.maxCombo,state.combo);
+  state.reactionTimes.push(performance.now()-t.born);
+  const diffMul = {easy:1,normal:1.5,hard:2.5,insane:4}[settings.difficulty];
+  const precisionBonus = Math.max(0,Math.round((1-t.radius/DIFFICULTIES[settings.difficulty].targetSize)*22));
+  const comboBonus = Math.min(state.combo*2,50);
+  const gained = Math.round((10+precisionBonus+comboBonus)*diffMul);
+  state.score += gained;
+  spawnHitBurst(t.group.position,gained);
+  spawnMuzzleRay(true);
+  showHitMarker();
+  targetGroup.remove(t.group);
+  disposeObject(t.group);
+  state.targets=state.targets.filter(item=>item!==t);
+}
+
+function spawnHitBurst(position,scoreText){
+  const colors=[0xef4444,0xf59e0b,0x00d9ff,0xffffff];
+  for(let i=0;i<18;i++){
+    const mat=new THREE.MeshBasicMaterial({color:colors[i%colors.length],transparent:true,opacity:1});
+    const mesh=new THREE.Mesh(new THREE.SphereGeometry(.045+Math.random()*.04,8,8),mat);
+    mesh.position.copy(position);
+    particleGroup.add(mesh);
+    const dir=new THREE.Vector3(Math.random()-.5,Math.random()-.15,Math.random()-.5).normalize();
+    state.particles.push({mesh,velocity:dir.multiplyScalar(2+Math.random()*4),life:.55+Math.random()*.35,maxLife:.9});
+  }
+  createScoreSprite(position,`+${scoreText}`);
+}
+
+function createScoreSprite(position,text){
+  const c=document.createElement('canvas');
+  c.width=128;c.height=64;
+  const ctx=c.getContext('2d');
+  ctx.font='bold 34px Segoe UI, sans-serif';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.fillStyle='#00d9ff';
+  ctx.shadowColor='rgba(0,217,255,.7)';
+  ctx.shadowBlur=12;
+  ctx.fillText(text,64,32);
+  const texture=new THREE.CanvasTexture(c);
+  const mat=new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false});
+  const sprite=new THREE.Sprite(mat);
+  sprite.position.copy(position).add(new THREE.Vector3(0,.62,0));
+  sprite.scale.set(1.2,.6,1);
+  particleGroup.add(sprite);
+  state.particles.push({mesh:sprite,velocity:new THREE.Vector3(0,1.2,0),life:.8,maxLife:.8,isSprite:true});
+}
+
+function spawnMuzzleRay(hit){
+  const material=new THREE.LineBasicMaterial({color:hit?0x00d9ff:0x64748b,transparent:true,opacity:hit ? .82 : .42});
+  const from=camera.position.clone();
+  const dir=new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  const to=from.clone().add(dir.multiplyScalar(15));
+  const geometry=new THREE.BufferGeometry().setFromPoints([from,to]);
+  const line=new THREE.Line(geometry,material);
+  particleGroup.add(line);
+  state.particles.push({mesh:line,velocity:new THREE.Vector3(),life:.08,maxLife:.08});
+}
+
+function updateParticles(dt){
+  for(const p of state.particles){
+    p.life-=dt;
+    p.mesh.position.addScaledVector(p.velocity,dt);
+    if(!p.isSprite && p.velocity.y!==0)p.velocity.y-=3.2*dt;
+    const alpha=Math.max(0,p.life/p.maxLife);
+    if(p.mesh.material)p.mesh.material.opacity=alpha;
+  }
+  state.particles=state.particles.filter(p=>{
+    if(p.life>0)return true;
+    particleGroup.remove(p.mesh);
+    disposeObject(p.mesh);
+    return false;
+  });
+}
+
+function showHitMarker(){
+  hitMarker.classList.add('show');
+  clearTimeout(showHitMarker.timer);
+  showHitMarker.timer=setTimeout(()=>hitMarker.classList.remove('show'),90);
+}
+
+function removeExpiredTargets(){
+  state.targets=state.targets.filter(t=>{
+    if(!t.expired)return true;
+    targetGroup.remove(t.group);
+    disposeObject(t.group);
+    state.combo=0;
+    return false;
+  });
+}
+
+function clearTargets(){
+  if(!targetGroup)return;
+  state.targets.forEach(t=>{
+    targetGroup.remove(t.group);
+    disposeObject(t.group);
+  });
+  state.targets=[];
+}
+
+function clearParticles(){
+  if(!particleGroup)return;
+  state.particles.forEach(p=>{
+    particleGroup.remove(p.mesh);
+    disposeObject(p.mesh);
+  });
+  state.particles=[];
+}
+
+function disposeObject(obj){
+  obj.traverse?.(child=>{
+    if(child.geometry)child.geometry.dispose();
+    if(child.material){
+      if(child.material.map)child.material.map.dispose();
+      child.material.dispose();
+    }
+  });
+  if(obj.geometry)obj.geometry.dispose();
+  if(obj.material){
+    if(obj.material.map)obj.material.map.dispose();
+    obj.material.dispose();
+  }
+}
+
+function updateHUD(){
+  document.getElementById('hud-score').textContent=state.score;
+  document.getElementById('hud-hits').textContent=state.hits;
+  const acc=state.shots>0?Math.round(state.hits/state.shots*100):0;
+  document.getElementById('hud-accuracy').textContent=acc+'%';
+  document.getElementById('hud-combo').textContent=state.combo;
+  document.getElementById('hud-time').textContent=Math.ceil(state.timeLeft);
+}
+
+function updateCamera(){
+  pitch=THREE.MathUtils.clamp(pitch,-0.68,0.58);
+  camera.rotation.set(pitch,yaw,0);
+}
+
+function resetView(){
+  yaw=0;
+  pitch=0;
+  camera.position.set(0,1.65,7.6);
+  updateCamera();
+  camera.updateMatrixWorld(true);
+}
+
+function renderMenuPreview(){
+  if(!renderer)return;
+  resetView();
+  renderer.render(scene,camera);
+}
+
+document.addEventListener('mousemove',e=>{
+  if(!state.playing)return;
+  yaw-=e.movementX*settings.sensitivity;
+  pitch-=e.movementY*settings.sensitivity;
+  updateCamera();
+});
+
+document.addEventListener('mousedown',e=>{
+  if(e.button!==0)return;
+  if(!state.playing)return;
+  e.preventDefault();
+  shoot();
+},true);
+
+document.addEventListener('pointerlockchange',()=>{
+  if(state.playing && document.pointerLockElement!==canvas){
+    document.getElementById('hint').innerHTML='<kbd>左键</kbd> 重新锁定鼠标并继续射击 &nbsp; <kbd>Esc</kbd> 返回菜单';
+  }else if(state.playing){
+    document.getElementById('hint').innerHTML='<kbd>鼠标移动</kbd> 瞄准 &nbsp; <kbd>左键</kbd> 射击 &nbsp; <kbd>Esc</kbd> 返回菜单';
+  }
+});
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&state.playing){
+    state.playing=false;
+    document.exitPointerLock?.();
+    crosshair.classList.add('hidden');
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('hint').classList.add('hidden');
+    document.getElementById('menu').classList.remove('hidden');
+    clearTargets();
+    clearParticles();
+    renderMenuPreview();
+  }
+});
+
+buildMenu();
+applyCrosshair();
+if(ensureThree()){
+  init3D();
+}
+</script>
+</body>
+</html>
