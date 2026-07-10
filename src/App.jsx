@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { GameEngine } from './game/engine.js'
 import { loadSettings, saveSettings } from './game/settings.js'
+import { loadRecords, saveRecords, addRecord, clearRecords as clearRecs } from './game/records.js'
 import { MODE_MAP } from './game/modes.js'
 import Menu from './ui/Menu.jsx'
 import HUD from './ui/HUD.jsx'
@@ -28,6 +29,10 @@ export default function App() {
   const [hitKey, setHitKey] = useState(0)
   const [error, setError] = useState(null)
 
+  // 本地记录
+  const [records, setRecords] = useState(() => loadRecords())
+  const [recordInfo, setRecordInfo] = useState(null)
+
   settingsRef.current = settings
 
   // 引擎初始化（仅一次）
@@ -45,6 +50,12 @@ export default function App() {
         setCountdown(null)
       },
       onGameEnd: (final) => {
+        // 保存记录
+        const { records: updated, isBest, delta, prevBest } = addRecord(loadRecords(), final)
+        saveRecords(updated)
+        setRecords(updated)
+        setRecordInfo({ isBest, delta, prevBest })
+
         setFinalStats(final)
         setScreen('results')
       },
@@ -109,6 +120,13 @@ export default function App() {
     engineRef.current?.toggleFullscreen()
   }, [])
 
+  const handleClearRecords = useCallback(() => {
+    clearRecs()
+    const empty = loadRecords()
+    setRecords(empty)
+    setRecordInfo(null)
+  }, [])
+
   return (
     <div className="game-container">
       <canvas ref={canvasRef} />
@@ -152,6 +170,7 @@ export default function App() {
           onSettingsChange={setSettings}
           onStart={handleStart}
           onToggleFullscreen={handleToggleFullscreen}
+          records={records}
         />
       )}
 
@@ -159,8 +178,11 @@ export default function App() {
         <Results
           stats={finalStats}
           modeTitle={MODE_MAP[settings.mode]?.title}
+          records={records}
+          recordInfo={recordInfo}
           onBack={handleBackToMenu}
           onRetry={handleRetry}
+          onClearRecords={handleClearRecords}
         />
       )}
     </div>

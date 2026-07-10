@@ -1,5 +1,6 @@
 import { CROSSHAIR_STYLES, CROSSHAIR_COLORS, DURATIONS } from '../game/constants.js'
 import { MODES } from '../game/modes.js'
+import { getBestScore } from '../game/records.js'
 import Crosshair from './Crosshair.jsx'
 
 function Slider({ label, value, min, max, step, onChange, fmt }) {
@@ -19,7 +20,7 @@ function Slider({ label, value, min, max, step, onChange, fmt }) {
   )
 }
 
-export default function Menu({ settings, onSettingsChange, onStart, onToggleFullscreen }) {
+export default function Menu({ settings, onSettingsChange, onStart, onToggleFullscreen, records }) {
   const update = (key, value) => onSettingsChange({ ...settings, [key]: value })
 
   return (
@@ -29,17 +30,26 @@ export default function Menu({ settings, onSettingsChange, onStart, onToggleFull
 
       {/* 模式选择 */}
       <div className="mode-grid">
-        {MODES.map(m => (
-          <div
-            key={m.id}
-            className={`mode-card ${m.id === settings.mode ? 'active' : ''}`}
-            onClick={() => update('mode', m.id)}
-          >
-            <div className="mode-icon">{m.icon}</div>
-            <div className="mode-title">{m.title}</div>
-            <div className="mode-desc">{m.desc}</div>
-          </div>
-        ))}
+        {MODES.map(m => {
+          const best = records ? getBestScore(records, m.id, settings.duration) : null
+          return (
+            <div
+              key={m.id}
+              className={`mode-card ${m.id === settings.mode ? 'active' : ''}`}
+              onClick={() => update('mode', m.id)}
+            >
+              <div className="mode-icon">{m.icon}</div>
+              <div className="mode-title">{m.title}</div>
+              <div className="mode-desc">{m.desc}</div>
+              {best && (
+                <div className="mode-best">
+                  <span className="mode-best-label">最佳</span>
+                  <span className="mode-best-score">{best.score}</span>
+                </div>
+              )}
+            </div>
+          )
+        })}
       </div>
 
       {/* 训练设置 */}

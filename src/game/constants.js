@@ -59,3 +59,13 @@ export const DEFAULT_SETTINGS = {
  * settings 在 localStorage 中的 key
  */
 export const STORAGE_KEY = 'aimlab3d_settings'
+
+/**
+ * 历史记录在 localStorage 中的 key
+ */
+export const RECORDS_KEY = 'aimlab3d_records'
+
+/**
+ * 历史记录数据版本号（用于数据迁移）
+ */
+export const RECORDS_VERSION = 1

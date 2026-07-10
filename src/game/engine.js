@@ -6,7 +6,7 @@ import { buildArena } from './arena.js'
 import { resetView } from './camera.js'
 import { setupInput, teardownInput } from './input.js'
 import { spawnTarget, updateTargets, clearTargets, setTargetHighlight, setTrackingFeedback } from './targets.js'
-import { shoot as doShoot, notifyStats, computeFinalStats } from './scoring.js'
+import { shoot as doShoot, notifyStats, computeFinalStats, recordTimeline } from './scoring.js'
 import { updateParticles, clearParticles } from './particles.js'
 
 /**
@@ -139,6 +139,9 @@ export class GameEngine {
       this._endGame()
       return
     }
+
+    // 表现趋势：每 5 秒记录一个区间
+    recordTimeline(this.state, now, this._mode)
 
     // 模式每帧逻辑（生成、tracking 检测等）
     this._mode?.onTick?.(this.ctx, this.state, this.settings, now, dt, this._api)
