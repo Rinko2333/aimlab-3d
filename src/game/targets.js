@@ -1,22 +1,33 @@
 import * as THREE from 'three'
-import { DIFFICULTIES } from './constants.js'
 import { randomTargetPosition, disposeObject } from './utils.js'
+
+// 高亮颜色
+const COLOR_ACTIVE = 0x22c55e
+const COLOR_ACTIVE_EMISSIVE = 0x0a3d1a
+const COLOR_NORMAL = 0xef4444
+const COLOR_NORMAL_EMISSIVE = 0x55070d
+const COLOR_RING_NORMAL = 0x00d9ff
+const COLOR_RING_ACTIVE = 0x22c55e
 
 /**
  * 生成单个目标靶球
+ * @param {Object} ctx       Three.js 共享上下文
+ * @param {Object} state     游戏状态
+ * @param {Object} settings  设置
+ * @param {THREE.Vector3} [pos]  指定位置（可选）
+ * @param {Object} [opts]    额外选项：{ size, velocity, type, life, shrinkStart }
  */
-export function spawnTarget(ctx, state, settings, pos, sizeOverride) {
-  const diff = DIFFICULTIES[settings.difficulty]
-  const radius = sizeOverride || diff.targetSize
+export function spawnTarget(ctx, state, settings, pos, opts = {}) {
+  const radius = opts.size || settings.targetSize
   const position = pos || randomTargetPosition(radius)
 
   const bodyMat = new THREE.MeshStandardMaterial({
-    color: 0xef4444, emissive: 0x55070d, roughness: 0.32, metalness: 0.08,
+    color: COLOR_NORMAL, emissive: COLOR_NORMAL_EMISSIVE, roughness: 0.32, metalness: 0.08,
   })
   const coreMat = new THREE.MeshStandardMaterial({
     color: 0xffffff, emissive: 0x222222, roughness: 0.18, metalness: 0.02,
   })
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0x00d9ff, transparent: true, opacity: 0.32 })
+  const ringMat = new THREE.MeshBasicMaterial({ color: COLOR_RING_NORMAL, transparent: true, opacity: 0.32 })
 
   const group = new THREE.Group()
   group.position.copy(position)
@@ -34,70 +45,54 @@ export function spawnTarget(ctx, state, settings, pos, sizeOverride) {
   ctx.targetGroup.add(group)
 
   const t = {
-    group, body, core, ring, radius, maxRadius: radius, born: performance.now(),
-    life: diff.life, hit: false, expired: false, shrinkStart: null,
-    velocity: new THREE.Vector3(), type: 'normal',
+    group, body, core, ring, radius, maxRadius: radius,
+    born: performance.now(),
+    life: opts.life || Infinity,
+    hit: false,
+    expired: false,
+    shrinkStart: opts.shrinkStart || null,
+    velocity: opts.velocity ? opts.velocity.clone() : new THREE.Vector3(),
+    type: opts.type || 'normal',
+    active: false,
   }
   group.userData.targetRef = t
   body.userData.targetRef = t
   core.userData.targetRef = t
   ring.userData.targetRef = t
 
-  if (settings.mode === 'tracking') {
-    t.type = 'tracking'
-    t.life = 999999
-    t.velocity.set(
-      (Math.random() - 0.5) * diff.targetSpeed * 2,
-      (Math.random() - 0.5) * diff.targetSpeed * 0.85,
-      (Math.random() - 0.5) * diff.targetSpeed * 0.75,
-    )
-  }
-  if (settings.mode === 'spiders') {
-    t.shrinkStart = performance.now()
-  }
-
   state.targets.push(t)
 }
 
 /**
- * 网格模式：生成 6 个固定位置的目标
+ * 设置/取消目标高亮（Target Switching 模式专用）
  */
-export function spawnGrid(ctx, state, settings) {
-  clearTargets(ctx, state)
-  const diff = DIFFICULTIES[settings.difficulty]
-  const positions = [
-    [-4.7, 3.8, -9.8], [0, 3.95, -11.2], [4.7, 3.8, -9.8],
-    [-4.3, 1.8, -7.2], [0, 1.65, -8.8], [4.3, 1.8, -7.2],
-  ]
-  positions.forEach(p => spawnTarget(ctx, state, settings, new THREE.Vector3(p[0], p[1], p[2]), diff.targetSize))
+export function setTargetHighlight(t, active) {
+  if (!t) return
+  t.active = active
+  if (active) {
+    t.body.material.color.setHex(COLOR_ACTIVE)
+    t.body.material.emissive.setHex(COLOR_ACTIVE_EMISSIVE)
+    t.ring.material.color.setHex(COLOR_RING_ACTIVE)
+    t.ring.material.opacity = 0.6
+  } else {
+    t.body.material.color.setHex(COLOR_NORMAL)
+    t.body.material.emissive.setHex(COLOR_NORMAL_EMISSIVE)
+    t.ring.material.color.setHex(COLOR_RING_NORMAL)
+    t.ring.material.opacity = 0.32
+  }
 }
 
 /**
- * 根据当前模式和状态决定是否生成新目标
+ * 设置 tracking 目标的视觉反馈（被准星覆盖时高亮）
  */
-export function maybeSpawn(ctx, state, settings, now) {
-  const diff = DIFFICULTIES[settings.difficulty]
-  const alive = state.targets.filter(t => !t.hit && !t.expired).length
-
-  if (settings.mode === 'flick' || settings.mode === 'precise') {
-    if (alive === 0 && now - state.lastSpawn > diff.spawnRate) {
-      spawnTarget(ctx, state, settings, undefined, settings.mode === 'precise' ? diff.targetSize * 0.72 : diff.targetSize)
-      state.lastSpawn = now
-    }
-  } else if (settings.mode === 'speed') {
-    if (alive < 4 && now - state.lastSpawn > diff.spawnRate) {
-      spawnTarget(ctx, state, settings)
-      state.lastSpawn = now
-    }
-  } else if (settings.mode === 'spiders') {
-    if (alive < 5 && now - state.lastSpawn > diff.spawnRate) {
-      spawnTarget(ctx, state, settings)
-      state.lastSpawn = now
-    }
-  } else if (settings.mode === 'tracking') {
-    while (state.targets.filter(t => !t.hit && !t.expired).length < 2) {
-      spawnTarget(ctx, state, settings)
-    }
+export function setTrackingFeedback(t, onTarget) {
+  if (!t || t.type !== 'tracking') return
+  if (onTarget) {
+    t.body.material.emissive.setHex(0x0a4d1a)
+    t.body.material.color.setHex(0x22c55e)
+  } else {
+    t.body.material.emissive.setHex(COLOR_NORMAL_EMISSIVE)
+    t.body.material.color.setHex(COLOR_NORMAL)
   }
 }
 
@@ -112,7 +107,8 @@ export function updateTargets(ctx, state, settings, now, dt) {
     t.group.lookAt(ctx.camera.position)
     t.group.rotation.z += now * 0.0008
 
-    if (t.type === 'tracking') {
+    // 移动（如果有速度向量）
+    if (t.velocity.lengthSq() > 0) {
       t.group.position.addScaledVector(t.velocity, dt)
       if (Math.abs(t.group.position.x) > bounds.x) {
         t.velocity.x *= -1
@@ -128,23 +124,19 @@ export function updateTargets(ctx, state, settings, now, dt) {
       }
     }
 
+    // 缩小消失
     if (t.shrinkStart) {
       const p = (now - t.shrinkStart) / t.life
       const scale = Math.max(0, 1 - p)
       t.group.scale.setScalar(scale)
       t.radius = t.maxRadius * scale
       if (scale <= 0.05) t.expired = true
-    } else if (t.type !== 'tracking' && now - t.born > t.life) {
+    } else if (t.life !== Infinity && now - t.born > t.life) {
       t.expired = true
     }
   }
 
   removeExpiredTargets(ctx, state)
-
-  // 网格模式：全部命中后立即刷新
-  if (settings.mode === 'grid' && state.targets.length === 0) {
-    spawnGrid(ctx, state, settings)
-  }
 }
 
 /**

@@ -1,44 +1,61 @@
 /**
- * 训练模式定义
+ * 灵敏度基础值（内部 yaw/pitch 乘数）
+ * 滑条值 0.1–5.0 会乘以这个基数
  */
-export const MODES = [
-  { id: 'grid',     icon: '◎', title: '网格射击', desc: '6个 3D 靶球同时出现，全部命中后刷新' },
-  { id: 'flick',    icon: '⚡', title: '快速反应', desc: '单个靶球随机出现，考验甩枪速度' },
-  { id: 'tracking', icon: '~', title: '追踪目标', desc: '移动靶球，持续命中加分' },
-  { id: 'precise',  icon: '⊕', title: '精准射击', desc: '更小靶球，考验中心点控制' },
-  { id: 'speed',    icon: '⏱', title: '限时爆发', desc: '60秒内尽可能多命中' },
-  { id: 'spiders',  icon: '◇', title: '收缩挑战', desc: '靶球会缩小消失，手要快' },
+export const SENSITIVITY_BASE = 0.0022
+
+/**
+ * 视角左右限制（弧度），约 ±60°
+ */
+export const YAW_LIMIT = 1.05
+
+/**
+ * 准星可选样式
+ */
+export const CROSSHAIR_STYLES = [
+  { id: 'cross', label: '十字' },
+  { id: 'dot', label: '圆点' },
+  { id: 'circle', label: '圆环' },
+  { id: 't', label: 'T 形' },
 ]
 
 /**
- * 难度配置
+ * 准星预设颜色
  */
-export const DIFFICULTIES = {
-  easy:   { label: '简单', targetSize: 0.82, spawnRate: 1200, targetSpeed: 1.1, life: 3400 },
-  normal: { label: '普通', targetSize: 0.58, spawnRate: 1000, targetSpeed: 1.8, life: 2400 },
-  hard:   { label: '困难', targetSize: 0.42, spawnRate: 820,  targetSpeed: 2.5, life: 1700 },
-  insane: { label: '噩梦', targetSize: 0.30, spawnRate: 620,  targetSpeed: 3.2, life: 1150 },
-}
+export const CROSSHAIR_COLORS = [
+  '#00d9ff', '#22c55e', '#ef4444', '#f59e0b', '#e8eef7', '#ff3d81',
+]
+
+/**
+ * 训练时长选项
+ */
+export const DURATIONS = [30, 60, 120]
 
 /**
  * 默认设置
+ * — 灵敏度: 0.1–5.0 滑条，1.0 = 默认
+ * — 目标大小: 0.20–0.90 滑条，0.50 = 默认
+ * — 目标速度: 0–4 滑条（仅影响移动模式），1.5 = 默认
+ * — 视角位置: 5.0–10.0 滑条（相机 Z 轴），7.6 = 默认
  */
 export const DEFAULT_SETTINGS = {
   mode: 'grid',
-  difficulty: 'normal',
+  duration: 60,
+
+  sensitivity: 1.0,
+  targetSize: 0.50,
+  targetSpeed: 1.5,
+  cameraDistance: 7.6,
+
   crosshairColor: '#00d9ff',
   crosshairStyle: 'cross',
   crosshairSize: 14,
-  duration: 60,
-  sensitivity: 0.0022,
+  crosshairThickness: 2,
+  crosshairGap: 4,
+  crosshairOpacity: 100,
 }
 
 /**
- * 难度分数倍率
+ * settings 在 localStorage 中的 key
  */
-export const DIFFICULTY_MULTIPLIERS = {
-  easy: 1,
-  normal: 1.5,
-  hard: 2.5,
-  insane: 4,
-}
+export const STORAGE_KEY = 'aimlab3d_settings'

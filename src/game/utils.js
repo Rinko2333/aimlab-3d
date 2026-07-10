@@ -28,3 +28,21 @@ export function randomTargetPosition(radius) {
   const y = 1.0 + radius + Math.random() * 3.4
   return new THREE.Vector3(x, y, z)
 }
+
+/**
+ * 生成不同深度的随机目标位置（Depth Flick 模式专用）
+ * 近: z = -3 ~ -6, 中: z = -6 ~ -10, 远: z = -10 ~ -13
+ */
+export function randomDepthPosition(radius) {
+  const zone = Math.floor(Math.random() * 3)
+  let z
+  switch (zone) {
+    case 0: z = -3 - Math.random() * 3; break   // near
+    case 1: z = -6 - Math.random() * 4; break   // mid
+    case 2: z = -10 - Math.random() * 3; break  // far
+  }
+  const spread = THREE.MathUtils.mapLinear(z, -13, -3, 4.5, 7.5)
+  const x = -spread + Math.random() * spread * 2
+  const y = 1.0 + radius + Math.random() * 3.4
+  return new THREE.Vector3(x, y, z)
+}

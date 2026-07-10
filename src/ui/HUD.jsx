@@ -1,4 +1,4 @@
-export default function HUD({ stats }) {
+export default function HUD({ stats, onToggleFullscreen }) {
   return (
     <div className="hud">
       <div className="hud-left">
@@ -14,6 +14,12 @@ export default function HUD({ stats }) {
           <span className="hud-label">命中率</span>
           <span className="hud-value">{stats.accuracy}%</span>
         </div>
+        {stats.modeExtra && (
+          <div className="hud-stat">
+            <span className="hud-label">{stats.modeExtra.label}</span>
+            <span className="hud-value yellow">{stats.modeExtra.value}</span>
+          </div>
+        )}
       </div>
       <div className="hud-right">
         <div className="hud-stat">
@@ -24,6 +30,7 @@ export default function HUD({ stats }) {
           <span className="hud-label">时间</span>
           <span className="hud-value">{stats.timeLeft}</span>
         </div>
+        <button className="btn-fs-hud" onClick={onToggleFullscreen} title="全屏">⛶</button>
       </div>
     </div>
   )

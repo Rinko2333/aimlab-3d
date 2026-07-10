@@ -1,9 +1,11 @@
 /**
  * 创建一局全新的游戏状态
+ * @param {string} mode - 模式 ID，用于初始化模式专用字段
  */
-export function freshState() {
+export function freshState(mode = '') {
   return {
     playing: false,
+    paused: false,
     targets: [],
     particles: [],
     score: 0,
@@ -13,7 +15,21 @@ export function freshState() {
     maxCombo: 0,
     reactionTimes: [],
     startTime: 0,
+    pauseTime: 0,
     timeLeft: 60,
+    elapsedTime: 0,
     lastSpawn: 0,
+
+    // Tracking 模式专用
+    isHolding: false,
+    trackingOnTarget: 0,
+    trackingTotalTime: 0,
+    trackingCurrentStreak: 0,
+    trackingLongestStreak: 0,
+    trackingOnTargetFrame: false,
+
+    // Depth Flick 模式专用
+    depthHits: { near: 0, mid: 0, far: 0 },
+    depthShots: { near: 0, mid: 0, far: 0 },
   }
 }
