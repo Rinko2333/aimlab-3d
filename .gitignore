@@ -21,3 +21,8 @@ npm-debug.log*
 # Env
 .env
 .env.local
+.env.development
+.env.production
+
+# WorkBuddy workspace files
+.workbuddy/

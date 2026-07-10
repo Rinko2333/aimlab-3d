@@ -11,7 +11,7 @@ const _raycastMeshes = []
 /**
  * 执行射击：射线检测、命中判定、计分
  */
-export function shoot(ctx, state, settings, callbacks, mode, api) {
+export function shoot(ctx, state, settings, callbacks, mode, api, extra = {}) {
   if (!state.playing) return
 
   // 射击前通知模式（用于深度统计等）
@@ -39,7 +39,7 @@ export function shoot(ctx, state, settings, callbacks, mode, api) {
     spawnMuzzleRay(ctx, state, false)
   }
 
-  notifyStats(state, callbacks, mode)
+  notifyStats(state, callbacks, mode, extra)
 }
 
 /**

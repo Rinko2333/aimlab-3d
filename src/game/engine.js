@@ -281,7 +281,7 @@ export class GameEngine {
    */
   shoot() {
     if (!this.state.playing || this.state.paused) return
-    doShoot(this.ctx, this.state, this.settings, this.callbacks, this._mode, this._api)
+    doShoot(this.ctx, this.state, this.settings, this.callbacks, this._mode, this._api, { fps: this._fps })
   }
 
   /**

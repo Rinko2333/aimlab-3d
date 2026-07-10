@@ -145,7 +145,7 @@ export default function App() {
 
       {screen === 'playing' && (
         <div className="hint">
-          <><kbd>鼠标移动</kbd> 瞄准 &nbsp; <kbd>左键</kbd> 射击 &nbsp; <kbd>R</kbd> 重开 &nbsp; <kbd>Esc</kbd> 暂停 &nbsp; <kbd>F3</kbd> FPS</>
+          <><kbd>鼠标移动</kbd> 瞄准 &nbsp; <kbd>左键</kbd> 射击 &nbsp; <kbd>R</kbd> 重开 &nbsp; <kbd>Esc</kbd> 暂停</>
         </div>
       )}
 

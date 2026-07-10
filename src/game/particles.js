@@ -173,7 +173,8 @@ export function updateParticles(ctx, state, dt) {
     p.mesh.position.addScaledVector(p.velocity, dt)
     if (!p.isSprite && p.velocity.y !== 0) p.velocity.y -= 3.2 * dt
     const alpha = Math.max(0, p.life / p.maxLife)
-    if (p.isSprite) {
+    // 三种粒子类型：sprite (isSprite)、line (_item)、sphere (mat)
+    if (p._item) {
       p._item.mat.opacity = alpha
     } else {
       p.mat.opacity = alpha

@@ -74,6 +74,15 @@ export default function Menu({ settings, onSettingsChange, onStart, records }) {
             ))}
           </div>
         </div>
+        <div className="setting-group" style={{ marginTop: 14 }}>
+          <span className="setting-label">FPS 显示</span>
+          <div className="setting-row">
+            <button className={`btn ${!settings.showFps ? 'active' : ''}`}
+              onClick={() => update('showFps', false)}>关闭</button>
+            <button className={`btn ${settings.showFps ? 'active' : ''}`}
+              onClick={() => update('showFps', true)}>开启</button>
+          </div>
+        </div>
       </div>
 
       {/* 准星设置 */}
@@ -120,7 +129,7 @@ export default function Menu({ settings, onSettingsChange, onStart, records }) {
       </div>
 
       <div className="menu-hint">
-        <kbd>Esc</kbd> 暂停 &nbsp; <kbd>R</kbd> 重开 &nbsp; <kbd>F3</kbd> FPS &nbsp; <kbd>鼠标移动</kbd> 瞄准 &nbsp; <kbd>左键</kbd> 射击
+        <kbd>Esc</kbd> 暂停 &nbsp; <kbd>R</kbd> 重开 &nbsp; <kbd>鼠标移动</kbd> 瞄准 &nbsp; <kbd>左键</kbd> 射击
       </div>
     </div>
   )
