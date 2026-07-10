@@ -29,6 +29,9 @@ function makeVelocity(speed) {
   )
 }
 
+// 预分配的射线检测数组，避免每帧创建
+const _trackingMeshes = []
+
 // -- 辅助：深度区间 --
 function depthZone(z) {
   if (z > -6) return 'near'
@@ -157,12 +160,13 @@ const trackingMode = {
       ctx.targetGroup.updateMatrixWorld(true)
       ctx.raycaster.setFromCamera(ctx.center, ctx.camera)
 
-      const meshes = []
-      state.targets.forEach(t => {
-        if (!t.hit && !t.expired) meshes.push(t.body)
-      })
+      _trackingMeshes.length = 0
+      for (let i = 0; i < state.targets.length; i++) {
+        const t = state.targets[i]
+        if (!t.hit && !t.expired) _trackingMeshes.push(t.body)
+      }
 
-      const hits = ctx.raycaster.intersectObjects(meshes, false)
+      const hits = ctx.raycaster.intersectObjects(_trackingMeshes, false)
       if (hits.length) {
         state.trackingOnTarget += dt
         state.trackingCurrentStreak += dt

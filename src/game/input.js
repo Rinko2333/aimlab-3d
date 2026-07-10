@@ -50,6 +50,13 @@ export function setupInput(ctx, engine) {
   }
 
   const onKeyDown = (e) => {
+    // F3 切换 FPS 显示（任何时候可用）
+    if (e.key === 'F3') {
+      e.preventDefault()
+      engine.toggleFps()
+      return
+    }
+
     if (!engine.state.playing) return
 
     if (e.key === 'Escape') {

@@ -1,4 +1,4 @@
-export default function HUD({ stats }) {
+export default function HUD({ stats, showFps }) {
   return (
     <div className="hud">
       <div className="hud-left">
@@ -30,6 +30,12 @@ export default function HUD({ stats }) {
           <span className="hud-label">时间</span>
           <span className="hud-value">{stats.timeLeft}</span>
         </div>
+        {showFps && stats.fps != null && (
+          <div className="hud-stat hud-fps">
+            <span className="hud-label">FPS</span>
+            <span className="hud-value">{stats.fps}</span>
+          </div>
+        )}
       </div>
     </div>
   )

@@ -65,6 +65,7 @@ export default function App() {
       onResume: () => setScreen('playing'),
       onExitToMenu: () => setScreen('menu'),
       onError: setError,
+      onSettingsChange: (newSettings) => setSettings(newSettings),
     })
 
     const ok = engine.init()
@@ -140,11 +141,11 @@ export default function App() {
         hitKey={hitKey}
       />
 
-      {screen === 'playing' && <HUD stats={stats} />}
+      {screen === 'playing' && <HUD stats={stats} showFps={settings.showFps} />}
 
       {screen === 'playing' && (
         <div className="hint">
-          <><kbd>鼠标移动</kbd> 瞄准 &nbsp; <kbd>左键</kbd> 射击 &nbsp; <kbd>R</kbd> 重开 &nbsp; <kbd>Esc</kbd> 暂停</>
+          <><kbd>鼠标移动</kbd> 瞄准 &nbsp; <kbd>左键</kbd> 射击 &nbsp; <kbd>R</kbd> 重开 &nbsp; <kbd>Esc</kbd> 暂停 &nbsp; <kbd>F3</kbd> FPS</>
         </div>
       )}
 

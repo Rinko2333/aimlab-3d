@@ -5,9 +5,9 @@ import { initRenderer, handleResize } from './renderer.js'
 import { buildArena } from './arena.js'
 import { resetView } from './camera.js'
 import { setupInput, teardownInput } from './input.js'
-import { spawnTarget, updateTargets, clearTargets, setTargetHighlight, setTrackingFeedback } from './targets.js'
+import { spawnTarget, updateTargets, clearTargets, setTargetHighlight, setTrackingFeedback, disposeAllTargetPools } from './targets.js'
 import { shoot as doShoot, notifyStats, computeFinalStats, recordTimeline } from './scoring.js'
-import { updateParticles, clearParticles } from './particles.js'
+import { updateParticles, clearParticles, disposeAllParticlePools } from './particles.js'
 
 /**
  * 游戏引擎：管理 Three.js 场景生命周期、游戏循环、模式逻辑。
@@ -23,6 +23,7 @@ import { updateParticles, clearParticles } from './particles.js'
  * - onResume()                   游戏恢复
  * - onExitToMenu()               退出到菜单
  * - onError(msg)                 初始化失败
+ * - onSettingsChange(settings)   设置变更（FPS 开关等）
  */
 export class GameEngine {
   constructor(canvas, callbacks = {}) {
@@ -37,6 +38,10 @@ export class GameEngine {
     this._pauseTime = 0
     this._mode = null
     this._api = null
+
+    // FPS 追踪
+    this._fps = 0
+    this._avgFrameTime = 0
   }
 
   /**
@@ -70,14 +75,23 @@ export class GameEngine {
   }
 
   /**
+   * 切换 FPS 显示
+   */
+  toggleFps() {
+    this.settings.showFps = !this.settings.showFps
+    this.callbacks.onSettingsChange?.({ ...this.settings })
+  }
+
+  /**
    * 开始一局训练（含倒计时）
    */
   startGame(settings) {
     this.settings = { ...settings }
     this.ctx.cameraDistance = settings.cameraDistance
-    this.state = freshState(settings.mode)
+    // 先清理旧状态的目标和粒子，再创建新状态
     clearTargets(this.ctx, this.state)
     clearParticles(this.ctx, this.state)
+    this.state = freshState(settings.mode)
     resetView(this.ctx, settings.cameraDistance)
 
     this.canvas.requestPointerLock?.()
@@ -111,12 +125,13 @@ export class GameEngine {
     this.state.timeLeft = this.settings.duration
     this.ctx.clock.getDelta()
     this.ctx.lastFrame = performance.now()
+    this._avgFrameTime = 0
 
     this._mode = MODE_MAP[this.settings.mode]
     this._api = this._createApi()
 
     this.callbacks.onGameStart?.()
-    notifyStats(this.state, this.callbacks, this._mode)
+    notifyStats(this.state, this.callbacks, this._mode, { fps: this._fps })
 
     // 模式初始化（生成初始目标）
     this._mode?.init?.(this.ctx, this.state, this.settings, this._api)
@@ -132,10 +147,18 @@ export class GameEngine {
     const dt = Math.min(0.05, (now - this.ctx.lastFrame) / 1000)
     this.ctx.lastFrame = now
 
+    // FPS 计算（指数移动平均）
+    if (this._avgFrameTime === 0) {
+      this._avgFrameTime = dt
+    } else {
+      this._avgFrameTime = this._avgFrameTime * 0.9 + dt * 0.1
+    }
+    this._fps = this._avgFrameTime > 0 ? Math.round(1 / this._avgFrameTime) : 0
+
     this.state.timeLeft = this.settings.duration - (now - this.state.startTime) / 1000
     if (this.state.timeLeft <= 0) {
       this.state.timeLeft = 0
-      notifyStats(this.state, this.callbacks, this._mode)
+      notifyStats(this.state, this.callbacks, this._mode, { fps: this._fps })
       this._endGame()
       return
     }
@@ -156,7 +179,7 @@ export class GameEngine {
     updateTargets(this.ctx, this.state, this.settings, now, dt)
     updateParticles(this.ctx, this.state, dt)
     this.ctx.renderer.render(this.ctx.scene, this.ctx.camera)
-    notifyStats(this.state, this.callbacks, this._mode)
+    notifyStats(this.state, this.callbacks, this._mode, { fps: this._fps })
 
     this._rafId = requestAnimationFrame(this._loopBound)
   }
@@ -305,6 +328,8 @@ export class GameEngine {
     teardownInput(this.ctx)
     clearTargets(this.ctx, this.state)
     clearParticles(this.ctx, this.state)
+    disposeAllTargetPools()
+    disposeAllParticlePools()
     if (this.ctx.renderer) {
       this.ctx.renderer.dispose()
     }

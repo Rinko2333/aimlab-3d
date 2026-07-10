@@ -1,9 +1,12 @@
-import { disposeObject } from './utils.js'
 import { spawnHitBurst, spawnMuzzleRay } from './particles.js'
+import { releaseHitTarget } from './targets.js'
 
 /* ============================================================ *\
  *  射击 / 命中 / 计分
 \* ============================================================ */
+
+// 预分配的射线检测网格数组，避免每次射击都创建新数组
+const _raycastMeshes = []
 
 /**
  * 执行射击：射线检测、命中判定、计分
@@ -19,12 +22,15 @@ export function shoot(ctx, state, settings, callbacks, mode, api) {
   ctx.targetGroup.updateMatrixWorld(true)
   ctx.raycaster.setFromCamera(ctx.center, ctx.camera)
 
-  const meshes = []
-  state.targets.forEach(t => {
-    if (!t.hit && !t.expired) meshes.push(t.body, t.core)
-  })
+  _raycastMeshes.length = 0
+  for (let i = 0; i < state.targets.length; i++) {
+    const t = state.targets[i]
+    if (!t.hit && !t.expired) {
+      _raycastMeshes.push(t.body, t.core)
+    }
+  }
 
-  const hits = ctx.raycaster.intersectObjects(meshes, false)
+  const hits = ctx.raycaster.intersectObjects(_raycastMeshes, false)
   if (hits.length) {
     const ref = hits[0].object.userData.targetRef || hits[0].object.parent?.userData.targetRef
     processHit(ctx, state, settings, callbacks, mode, api, ref)
@@ -68,11 +74,8 @@ function processHit(ctx, state, settings, callbacks, mode, api, t) {
   }
 
   if (validation.remove) {
-    t.hit = true
     mode?.onHit?.(ctx, state, settings, t, api)
-    ctx.targetGroup.remove(t.group)
-    disposeObject(t.group)
-    state.targets = state.targets.filter(item => item !== t)
+    releaseHitTarget(ctx, state, t)
   }
 }
 
@@ -83,7 +86,7 @@ function processHit(ctx, state, settings, callbacks, mode, api, t) {
 /**
  * 通知 UI 层当前统计数据
  */
-export function notifyStats(state, callbacks, mode) {
+export function notifyStats(state, callbacks, mode, extra = {}) {
   if (!callbacks?.onStatsUpdate) return
   const acc = state.shots > 0 ? Math.round(state.hits / state.shots * 100) : 0
   state.accuracy = acc
@@ -97,6 +100,7 @@ export function notifyStats(state, callbacks, mode) {
     timeLeft: Math.ceil(state.timeLeft),
     maxCombo: state.maxCombo,
     modeExtra: mode?.hudExtra?.(state) || null,
+    ...extra,
   })
 }
 

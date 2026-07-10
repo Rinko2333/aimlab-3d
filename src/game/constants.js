@@ -53,6 +53,8 @@ export const DEFAULT_SETTINGS = {
   crosshairThickness: 2,
   crosshairGap: 4,
   crosshairOpacity: 100,
+
+  showFps: false,
 }
 
 /**

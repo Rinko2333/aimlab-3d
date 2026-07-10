@@ -120,7 +120,7 @@ export default function Menu({ settings, onSettingsChange, onStart, records }) {
       </div>
 
       <div className="menu-hint">
-        <kbd>Esc</kbd> 暂停 &nbsp; <kbd>R</kbd> 重开 &nbsp; <kbd>鼠标移动</kbd> 瞄准 &nbsp; <kbd>左键</kbd> 射击
+        <kbd>Esc</kbd> 暂停 &nbsp; <kbd>R</kbd> 重开 &nbsp; <kbd>F3</kbd> FPS &nbsp; <kbd>鼠标移动</kbd> 瞄准 &nbsp; <kbd>左键</kbd> 射击
       </div>
     </div>
   )
