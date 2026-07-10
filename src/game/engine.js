@@ -70,6 +70,24 @@ export class GameEngine {
   }
 
   /**
+   * 请求指针锁定
+   * 全屏模式下锁定到全屏元素（parent div），兼容性更好
+   */
+  _lockPointer() {
+    const el = document.fullscreenElement || this.canvas
+    el.requestPointerLock?.()
+  }
+
+  /**
+   * 判断指针是否已锁定（canvas 或其全屏父元素）
+   */
+  _isLocked() {
+    const el = document.pointerLockElement
+    if (!el) return false
+    return el === this.canvas || el === this.canvas.parentElement
+  }
+
+  /**
    * 开始一局训练（含倒计时）
    */
   startGame(settings) {
@@ -80,7 +98,7 @@ export class GameEngine {
     clearParticles(this.ctx, this.state)
     resetView(this.ctx, settings.cameraDistance)
 
-    this.canvas.requestPointerLock?.()
+    this._lockPointer()
     this._countdown(3)
   }
 
@@ -187,7 +205,7 @@ export class GameEngine {
     const pauseDuration = performance.now() - this._pauseTime
     this.state.startTime += pauseDuration
     this.ctx.lastFrame = performance.now()
-    this.canvas.requestPointerLock?.()
+    this._lockPointer()
     this._rafId = requestAnimationFrame(this._loopBound)
     this.callbacks.onResume?.()
   }
