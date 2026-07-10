@@ -21,8 +21,8 @@ export function setupInput(ctx, engine) {
     if (!engine.state.playing || engine.state.paused) return
     e.preventDefault()
     // 如果未锁定鼠标，尝试重新锁定（同时继续射击）
-    if (!engine._isLocked()) {
-      engine._lockPointer()
+    if (document.pointerLockElement !== ctx.canvas) {
+      ctx.canvas.requestPointerLock?.()
     }
     ctx.isHolding = true
     engine.state.isHolding = true
@@ -39,7 +39,7 @@ export function setupInput(ctx, engine) {
   }
 
   const onPointerLockChange = () => {
-    const locked = engine._isLocked()
+    const locked = document.pointerLockElement === ctx.canvas
     if (engine.callbacks?.onPointerLockChange) {
       engine.callbacks.onPointerLockChange(locked)
     }
@@ -67,8 +67,6 @@ export function setupInput(ctx, engine) {
 
   const onResize = () => handleResize(ctx)
 
-  const onFullscreenChange = () => handleResize(ctx)
-
   const onVisibilityChange = () => {
     if (document.hidden && engine.state.playing && !engine.state.paused) {
       engine.pause()
@@ -81,12 +79,11 @@ export function setupInput(ctx, engine) {
   document.addEventListener('pointerlockchange', onPointerLockChange)
   document.addEventListener('keydown', onKeyDown)
   window.addEventListener('resize', onResize)
-  document.addEventListener('fullscreenchange', onFullscreenChange)
   document.addEventListener('visibilitychange', onVisibilityChange)
 
   ctx._handlers = {
     onMouseMove, onMouseDown, onMouseUp, onPointerLockChange,
-    onKeyDown, onResize, onFullscreenChange, onVisibilityChange,
+    onKeyDown, onResize, onVisibilityChange,
   }
 }
 
@@ -102,7 +99,6 @@ export function teardownInput(ctx) {
   document.removeEventListener('pointerlockchange', h.onPointerLockChange)
   document.removeEventListener('keydown', h.onKeyDown)
   window.removeEventListener('resize', h.onResize)
-  document.removeEventListener('fullscreenchange', h.onFullscreenChange)
   document.removeEventListener('visibilitychange', h.onVisibilityChange)
   ctx._handlers = null
 }

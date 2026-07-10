@@ -1,4 +1,4 @@
-export default function HUD({ stats, onToggleFullscreen }) {
+export default function HUD({ stats }) {
   return (
     <div className="hud">
       <div className="hud-left">
@@ -30,7 +30,6 @@ export default function HUD({ stats, onToggleFullscreen }) {
           <span className="hud-label">时间</span>
           <span className="hud-value">{stats.timeLeft}</span>
         </div>
-        <button className="btn-fs-hud" onClick={onToggleFullscreen} title="全屏">⛶</button>
       </div>
     </div>
   )

@@ -96,12 +96,6 @@
   letter-spacing:2px;transition:all .2s;
 }
 .btn-big:hover{transform:scale(1.04);box-shadow:0 0 28px rgba(0,217,255,.32);}
-.btn-fs{
-  background:var(--panel2);border:1px solid var(--border);color:var(--text);
-  width:44px;height:44px;border-radius:8px;cursor:pointer;font-size:18px;
-  display:flex;align-items:center;justify-content:center;transition:all .15s;
-}
-.btn-fs:hover{border-color:var(--accent);color:var(--accent);}
 
 .menu-hint{
   margin-top:16px;color:var(--muted);font-size:12px;text-align:center;

@@ -20,7 +20,7 @@ function Slider({ label, value, min, max, step, onChange, fmt }) {
   )
 }
 
-export default function Menu({ settings, onSettingsChange, onStart, onToggleFullscreen, records }) {
+export default function Menu({ settings, onSettingsChange, onStart, records }) {
   const update = (key, value) => onSettingsChange({ ...settings, [key]: value })
 
   return (
@@ -117,7 +117,6 @@ export default function Menu({ settings, onSettingsChange, onStart, onToggleFull
 
       <div className="menu-actions">
         <button className="btn-big" onClick={onStart}>开始训练</button>
-        <button className="btn-fs" onClick={onToggleFullscreen} title="全屏">⛶</button>
       </div>
 
       <div className="menu-hint">

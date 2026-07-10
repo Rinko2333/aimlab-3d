@@ -116,10 +116,6 @@ export default function App() {
     engineRef.current?.startGame(settingsRef.current)
   }, [])
 
-  const handleToggleFullscreen = useCallback(() => {
-    engineRef.current?.toggleFullscreen()
-  }, [])
-
   const handleClearRecords = useCallback(() => {
     clearRecs()
     const empty = loadRecords()
@@ -144,7 +140,7 @@ export default function App() {
         hitKey={hitKey}
       />
 
-      {screen === 'playing' && <HUD stats={stats} onToggleFullscreen={handleToggleFullscreen} />}
+      {screen === 'playing' && <HUD stats={stats} />}
 
       {screen === 'playing' && (
         <div className="hint">
@@ -169,7 +165,6 @@ export default function App() {
           settings={settings}
           onSettingsChange={setSettings}
           onStart={handleStart}
-          onToggleFullscreen={handleToggleFullscreen}
           records={records}
         />
       )}

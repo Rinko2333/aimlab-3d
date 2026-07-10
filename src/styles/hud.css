@@ -12,15 +12,6 @@
 .hud-value.green{color:var(--green);}
 .hud-value.yellow{color:var(--yellow);}
 
-.btn-fs-hud{
-  pointer-events:auto;
-  background:rgba(26,35,48,.7);border:1px solid var(--border);color:var(--text);
-  width:32px;height:32px;border-radius:6px;cursor:pointer;font-size:15px;
-  display:flex;align-items:center;justify-content:center;transition:all .15s;
-  backdrop-filter:blur(4px);
-}
-.btn-fs-hud:hover{border-color:var(--accent);color:var(--accent);}
-
 /* ===== Countdown ===== */
 .countdown{
   position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
