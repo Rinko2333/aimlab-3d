@@ -29,7 +29,13 @@ export const CROSSHAIR_COLORS = [
 /**
  * 训练时长选项
  */
-export const DURATIONS = [30, 60, 120]
+export const DURATIONS = [30, 60, 120, 0]
+
+/**
+ * 无尽模式遗漏上限
+ */
+export const ENDLESS_MISS_LIMIT = 5
+export const ENDLESS_MAX_TARGETS = 6
 
 /**
  * 默认设置
@@ -55,6 +61,11 @@ export const DEFAULT_SETTINGS = {
   crosshairOpacity: 100,
 
   showFps: false,
+
+  // 音效
+  sfxVolume: 0.5,
+  bgmVolume: 0.3,
+  soundEnabled: true,
 }
 
 /**

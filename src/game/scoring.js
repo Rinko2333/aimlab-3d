@@ -1,5 +1,6 @@
 import { spawnHitBurst, spawnMuzzleRay } from './particles.js'
 import { releaseHitTarget } from './targets.js'
+import { sound } from './audio.js'
 
 /* ============================================================ *\
  *  射击 / 命中 / 计分
@@ -36,6 +37,7 @@ export function shoot(ctx, state, settings, callbacks, mode, api, extra = {}) {
     processHit(ctx, state, settings, callbacks, mode, api, ref)
   } else {
     state.combo = 0
+    sound.playMiss()
     spawnMuzzleRay(ctx, state, false)
   }
 
@@ -64,11 +66,15 @@ function processHit(ctx, state, settings, callbacks, mode, api, t) {
     const gained = base + sizeBonus + comboBonus + shrinkBonus
     state.score += gained
 
+    sound.playHit(settings.targetSize)
+    sound.playCombo(state.combo)
+
     spawnHitBurst(ctx, state, t.group.position, gained)
     spawnMuzzleRay(ctx, state, true)
     callbacks?.onHit?.()
   } else {
     state.combo = 0
+    sound.playMiss()
     spawnMuzzleRay(ctx, state, false)
     return
   }

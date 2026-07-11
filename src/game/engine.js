@@ -8,6 +8,7 @@ import { setupInput, teardownInput } from './input.js'
 import { spawnTarget, updateTargets, clearTargets, setTargetHighlight, setTrackingFeedback, disposeAllTargetPools } from './targets.js'
 import { shoot as doShoot, notifyStats, computeFinalStats, recordTimeline } from './scoring.js'
 import { updateParticles, clearParticles, disposeAllParticlePools } from './particles.js'
+import { sound } from './audio.js'
 
 /**
  * 游戏引擎：管理 Three.js 场景生命周期、游戏循环、模式逻辑。
@@ -58,6 +59,7 @@ export class GameEngine {
     this.ctx.cameraDistance = this.settings.cameraDistance
     resetView(this.ctx, this.settings.cameraDistance)
     setupInput(this.ctx, this)
+    sound.init()
     this._renderPreview()
     return true
   }
@@ -68,6 +70,9 @@ export class GameEngine {
   updateSettings(settings) {
     this.settings = { ...settings }
     this.ctx.cameraDistance = settings.cameraDistance
+    sound.setSfxVolume(settings.sfxVolume)
+    sound.setBgmVolume(settings.bgmVolume)
+    sound.setEnabled(settings.soundEnabled)
     if (!this.state.playing) {
       resetView(this.ctx, settings.cameraDistance)
       this._renderPreview()
@@ -88,6 +93,9 @@ export class GameEngine {
   startGame(settings) {
     this.settings = { ...settings }
     this.ctx.cameraDistance = settings.cameraDistance
+    sound.setSfxVolume(settings.sfxVolume)
+    sound.setBgmVolume(settings.bgmVolume)
+    sound.setEnabled(settings.soundEnabled)
     // 先清理旧状态的目标和粒子，再创建新状态
     clearTargets(this.ctx, this.state)
     clearParticles(this.ctx, this.state)
@@ -95,6 +103,7 @@ export class GameEngine {
     resetView(this.ctx, settings.cameraDistance)
 
     this.canvas.requestPointerLock?.()
+    sound.startBgm()
     this._countdown(3)
   }
 
@@ -102,6 +111,7 @@ export class GameEngine {
    * 倒计时序列
    */
   _countdown(n) {
+    sound.playCountdown(n)
     if (n > 0) {
       this.callbacks.onCountdown?.(n)
       this._countdownTimer = setTimeout(() => this._countdown(n - 1), 700)
@@ -155,12 +165,17 @@ export class GameEngine {
     }
     this._fps = this._avgFrameTime > 0 ? Math.round(1 / this._avgFrameTime) : 0
 
-    this.state.timeLeft = this.settings.duration - (now - this.state.startTime) / 1000
-    if (this.state.timeLeft <= 0) {
-      this.state.timeLeft = 0
-      notifyStats(this.state, this.callbacks, this._mode, { fps: this._fps })
-      this._endGame()
-      return
+    // 无尽模式不基于时间结束，显示已过时间
+    if (this.settings.duration === 0) {
+      this.state.timeLeft = (now - this.state.startTime) / 1000
+    } else {
+      this.state.timeLeft = this.settings.duration - (now - this.state.startTime) / 1000
+      if (this.state.timeLeft <= 0) {
+        this.state.timeLeft = 0
+        notifyStats(this.state, this.callbacks, this._mode, { fps: this._fps })
+        this._endGame()
+        return
+      }
     }
 
     // 表现趋势：每 5 秒记录一个区间
@@ -178,6 +193,18 @@ export class GameEngine {
 
     updateTargets(this.ctx, this.state, this.settings, now, dt)
     updateParticles(this.ctx, this.state, dt)
+
+    // 无尽模式：漏靶超过上限时结束
+    if (this.state.endlessGameOver) {
+      this._endGame()
+      return
+    }
+
+    // 时间 < 5s 时心跳音效逐步加速
+    if (this.state.timeLeft < 5 && this.state.timeLeft > 0 && this.settings.duration > 0) {
+      sound.playHeartbeat(this.state.timeLeft)
+    }
+
     this.ctx.renderer.render(this.ctx.scene, this.ctx.camera)
     notifyStats(this.state, this.callbacks, this._mode, { fps: this._fps })
 
@@ -246,6 +273,8 @@ export class GameEngine {
     document.exitPointerLock?.()
 
     const finalStats = computeFinalStats(this.state, this.settings, this._mode)
+    sound.playGrade(finalStats.grade)
+    sound.stopBgm()
     clearTargets(this.ctx, this.state)
     clearParticles(this.ctx, this.state)
 
@@ -281,6 +310,7 @@ export class GameEngine {
    */
   shoot() {
     if (!this.state.playing || this.state.paused) return
+    sound.playShot()
     doShoot(this.ctx, this.state, this.settings, this.callbacks, this._mode, this._api, { fps: this._fps })
   }
 
@@ -330,6 +360,7 @@ export class GameEngine {
     clearParticles(this.ctx, this.state)
     disposeAllTargetPools()
     disposeAllParticlePools()
+    sound.dispose()
     if (this.ctx.renderer) {
       this.ctx.renderer.dispose()
     }

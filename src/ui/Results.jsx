@@ -37,40 +37,75 @@ function timeAgo(dateStr) {
 }
 
 /**
- * 趋势图：每 5 秒命中数 / 覆盖率
+ * 趋势图：SVG 折线 + 柱状图混合
+ * 每 5 秒一个区间，显示命中数（柱状）和命中率/覆盖率（折线）
  */
 function TrendChart({ timeline, isTracking }) {
   if (!timeline || timeline.length === 0) return null
 
+  const M = 64 // 左/右/上边距
+  const B = 34 // 下边距
+  const W = 520
+  const H = 160
+  const cw = W - M * 2 // 图表区宽
+  const ch = H - M - B // 图表区高
+
   const maxVal = Math.max(1, ...timeline.map(e => isTracking ? (e.trackingCoverage || 0) : e.hits))
-  const barW = 100 / timeline.length
-  const chartH = 80
+  // 准确率/覆盖率按 0-100%
+
+  const points = timeline.map((e, i) => {
+    const x = M + (i / Math.max(1, timeline.length - 1)) * cw
+    const barVal = isTracking ? (e.trackingCoverage || 0) : e.hits
+    const barH = (barVal / maxVal) * ch
+    const lineVal = isTracking ? (e.trackingCoverage || 0) : e.accuracy
+    const lineY = M + ch - (lineVal / 100) * ch
+    return { x, barH, lineY, barVal, lineVal, label: i * 5 }
+  })
+
+  const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.lineY}`).join('')
+  const areaPath = linePath + ` L${points[points.length - 1].x},${M + ch} L${points[0].x},${M + ch} Z`
 
   return (
     <div className="trend-chart">
       <div className="trend-title">表现趋势 · 每 5 秒</div>
-      <div className="trend-bars">
-        {timeline.map((e, i) => {
-          const val = isTracking ? (e.trackingCoverage || 0) : e.hits
-          const h = (val / maxVal) * chartH
-          return (
-            <div className="trend-bar-col" key={i} style={{ width: `${barW}%` }}>
-              <div className="trend-bar-val">{isTracking ? `${val}%` : val}</div>
-              <div className="trend-bar" style={{ height: `${h}px` }} />
-              {!isTracking && (
-                <div className="trend-bar-acc">{e.accuracy}%</div>
-              )}
-              <div className="trend-bar-label">{i * 5}s</div>
-            </div>
-          )
-        })}
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} style={{ display: 'block', marginTop: 4 }}>
+        {/* 网格线 */}
+        <line x1={M} y1={M} x2={M + cw} y2={M} stroke="rgba(255,255,255,.06)" strokeWidth="1" />
+        <line x1={M} y1={M + ch * 0.5} x2={M + cw} y2={M + ch * 0.5} stroke="rgba(255,255,255,.04)" strokeWidth="1" strokeDasharray="4 4" />
+        <line x1={M} y1={M + ch} x2={M + cw} y2={M + ch} stroke="rgba(255,255,255,.06)" strokeWidth="1" />
+
+        {/* 柱状（命中数） */}
+        {points.map((p, i) => (
+          <rect key={i} x={p.x - cw / timeline.length * 0.25} y={M + ch - p.barH}
+            width={cw / timeline.length * 0.5} height={p.barH}
+            fill="rgba(0,217,255,.25)" rx="2" />
+        ))}
+
+        {/* 面积（准确率趋势底纹） */}
+        <path d={areaPath} fill="rgba(34,197,94,.08)" />
+
+        {/* 准确率折线 */}
+        <path d={linePath} fill="none" stroke="#22c55e" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+
+        {/* 数据点 */}
+        {points.map((p, i) => (
+          <circle key={i} cx={p.x} cy={p.lineY} r="3" fill="#22c55e" stroke="#0a1a0d" strokeWidth="1" />
+        ))}
+
+        {/* X 轴标签 */}
+        {points.filter((_, i) => i % Math.max(1, Math.floor(points.length / 8)) === 0 || i === points.length - 1).map((p, i) => (
+          <text key={i} x={p.x} y={H - 6} textAnchor="middle" fill="var(--muted)" fontSize="9">{p.label}s</text>
+        ))}
+
+        {/* Y 轴标签 */}
+        <text x={M - 6} y={M + 4} textAnchor="end" fill="var(--muted)" fontSize="9">{maxVal}</text>
+        <text x={M - 6} y={M + ch + 4} textAnchor="end" fill="var(--muted)" fontSize="9">0</text>
+        <text x={M + cw + 8} y={M + 4} fill="#22c55e" fontSize="9">{isTracking ? '100%' : '100%'}</text>
+      </svg>
+      <div className="trend-legend">
+        <span className="legend-item"><span className="legend-dot" style={{ background: 'var(--accent)', opacity: 0.5 }}></span>{isTracking ? '覆盖率' : '命中数'}</span>
+        <span className="legend-item"><span className="legend-dot" style={{ background: '#22c55e' }}></span>{isTracking ? '覆盖率趋势' : '命中率趋势'}</span>
       </div>
-      {!isTracking && (
-        <div className="trend-legend">
-          <span className="legend-item"><span className="legend-dot" style={{ background: 'var(--accent)' }}></span>命中数</span>
-          <span className="legend-item"><span className="legend-dot" style={{ background: 'var(--muted)' }}></span>命中率</span>
-        </div>
-      )}
     </div>
   )
 }

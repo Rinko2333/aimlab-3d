@@ -65,24 +65,46 @@ export default function Menu({ settings, onSettingsChange, onStart, records }) {
           <Slider label="视角位置" value={settings.cameraDistance} min={5.0} max={10.0} step={0.2}
             onChange={v => update('cameraDistance', v)} fmt={v => v.toFixed(1)} />
         </div>
-        <div className="setting-group" style={{ marginTop: 14 }}>
-          <span className="setting-label">时长</span>
-          <div className="setting-row">
-            {DURATIONS.map(d => (
-              <button key={d} className={`btn ${d === settings.duration ? 'active' : ''}`}
-                onClick={() => update('duration', d)}>{d}s</button>
-            ))}
+        <div className="setting-compact-row">
+          {/* 时长 */}
+          <div className="setting-group">
+            <span className="setting-label">时长</span>
+            <div className="setting-row">
+              {DURATIONS.map(d => (
+                <button key={d} className={`btn ${d === settings.duration ? 'active' : ''}`}
+                  onClick={() => update('duration', d)}>{d === 0 ? '∞' : `${d}s`}</button>
+              ))}
+            </div>
+          </div>
+          {/* FPS 显示 */}
+          <div className="setting-group">
+            <span className="setting-label">FPS 显示</span>
+            <div className="setting-row">
+              <button className={`btn ${!settings.showFps ? 'active' : ''}`}
+                onClick={() => update('showFps', false)}>关闭</button>
+              <button className={`btn ${settings.showFps ? 'active' : ''}`}
+                onClick={() => update('showFps', true)}>开启</button>
+            </div>
+          </div>
+          {/* 音效开关 */}
+          <div className="setting-group" style={{ minWidth: 100 }}>
+            <span className="setting-label">音效</span>
+            <div className="setting-row">
+              <button className={`btn ${!settings.soundEnabled ? 'active' : ''}`}
+                onClick={() => update('soundEnabled', false)}>关闭</button>
+              <button className={`btn ${settings.soundEnabled ? 'active' : ''}`}
+                onClick={() => update('soundEnabled', true)}>开启</button>
+            </div>
           </div>
         </div>
-        <div className="setting-group" style={{ marginTop: 14 }}>
-          <span className="setting-label">FPS 显示</span>
-          <div className="setting-row">
-            <button className={`btn ${!settings.showFps ? 'active' : ''}`}
-              onClick={() => update('showFps', false)}>关闭</button>
-            <button className={`btn ${settings.showFps ? 'active' : ''}`}
-              onClick={() => update('showFps', true)}>开启</button>
+        {settings.soundEnabled && (
+          <div className="slider-row" style={{ marginTop: 10 }}>
+            <Slider label="音效音量" value={settings.sfxVolume} min={0} max={1} step={0.05}
+              onChange={v => update('sfxVolume', v)} fmt={v => `${Math.round(v * 100)}%`} />
+            <Slider label="背景音乐" value={settings.bgmVolume} min={0} max={1} step={0.05}
+              onChange={v => update('bgmVolume', v)} fmt={v => `${Math.round(v * 100)}%`} />
           </div>
-        </div>
+        )}
       </div>
 
       {/* 准星设置 */}

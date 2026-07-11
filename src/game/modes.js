@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { randomDepthPosition } from './utils.js'
+import { ENDLESS_MISS_LIMIT, ENDLESS_MAX_TARGETS } from './constants.js'
+import { sound } from './audio.js'
 
 /* ============================================================ *\
  *  模式系统
@@ -367,6 +369,88 @@ const spidersMode = {
 }
 
 // ============================================================
+//  8. 无尽挑战 — 持续生成目标，漏靶上限即结束
+// ============================================================
+const endlessMode = {
+  id: 'endless',
+  icon: '∞',
+  title: '无尽挑战',
+  desc: '持续生成目标，超时消失累积遗漏上限即结束，难度随时间递增',
+
+  init(ctx, state, settings, api) {
+    state.endlessMisses = 0
+    state.endlessLevel = 1
+    state.endlessGameOver = false
+    state.endlessStartTime = performance.now()
+    const now = state.endlessStartTime
+    for (let i = 0; i < 3; i++) {
+      api.spawnRandom({ shrinkStart: now, life: 3000 })
+    }
+    state.lastSpawn = now
+  },
+
+  onTick(ctx, state, settings, now, dt, api) {
+    const elapsed = (now - state.endlessStartTime) / 1000
+    state.endlessLevel = 1 + Math.floor(elapsed / 12)
+    const spawnRate = Math.max(350, 1100 - state.endlessLevel * 70)
+    const shrinkLife = Math.max(900, 3000 - state.endlessLevel * 120)
+
+    // 检测超时消失
+    let expiredThisFrame = 0
+    for (const t of state.targets) {
+      if (t.hit || t.expired) continue
+      if (t.shrinkStart && now - t.shrinkStart > t.life) {
+        if (!t._missCounted) {
+          t._missCounted = true
+          expiredThisFrame++
+        }
+        t.expired = true
+      }
+    }
+    if (expiredThisFrame > 0) {
+      state.endlessMisses += expiredThisFrame
+      sound.playMiss()
+    }
+
+    // 生成新目标
+    if (api.aliveCount() < ENDLESS_MAX_TARGETS && now - state.lastSpawn > spawnRate) {
+      api.spawnRandom({ shrinkStart: now, life: shrinkLife })
+      state.lastSpawn = now
+    }
+
+    // 判定结束
+    if (state.endlessMisses >= ENDLESS_MISS_LIMIT) {
+      state.endlessGameOver = true
+    }
+  },
+
+  hudExtra(state) {
+    const elapsedTime = state.playing ? Math.ceil((performance.now() - (state.endlessStartTime || 0)) / 1000) : 0
+    return { label: '漏靶', value: `${state.endlessMisses}/${ENDLESS_MISS_LIMIT}` }
+  },
+
+  validateHit(ctx, state, settings, t) {
+    return { score: true, remove: true }
+  },
+
+  onHit(ctx, state, settings, t, api) {
+    // 命中后立刻在当前位置生成新目标（快速补充）
+    api.spawnRandom({ shrinkStart: performance.now(), life: 3000 - (state.endlessLevel || 0) * 120 })
+  },
+
+  resultStats(state) {
+    const elapsed = state.elapsedTime || 1
+    const hpm = Math.round(state.hits / elapsed * 60)
+    return [
+      { label: '存活时间', value: `${Math.round(elapsed)}s`, color: 'var(--accent)' },
+      { label: '最高等级', value: `Lv.${state.endlessLevel || 1}`, color: 'var(--yellow)' },
+      { label: '漏靶数', value: state.endlessMisses || 0, color: state.endlessMisses >= ENDLESS_MISS_LIMIT ? 'var(--red)' : 'var(--muted)' },
+      { label: '每分钟命中', value: hpm, color: 'var(--green)' },
+    ]
+  },
+}
+
+// ============================================================
 //  模式注册表
 // ============================================================
 export const MODES = [
@@ -377,6 +461,7 @@ export const MODES = [
   switchingMode,
   depthMode,
   spidersMode,
+  endlessMode,
 ]
 
 export const MODE_MAP = Object.fromEntries(MODES.map(m => [m.id, m]))

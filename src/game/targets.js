@@ -46,7 +46,7 @@ function acquireTarget(ctx, radius) {
     // 更新几何体引用（尺寸可能变化）
     t.body.geometry = getSphereGeo(radius, 32, 24)
     t.core.geometry = getSphereGeo(radius * 0.34, 24, 16)
-    t.ring.geometry = getTorusGeo(radius * 1.12, radius * 0.045, 12, 72)
+    t.ring.geometry = getTorusGeo(radius * 1.0, radius * 0.035, 12, 72)
     t.core.position.z = radius * 0.72
     t.group.visible = true
     t.group.scale.setScalar(1)
@@ -65,7 +65,7 @@ function acquireTarget(ctx, radius) {
     const core = new THREE.Mesh(getSphereGeo(radius * 0.34, 24, 16), coreMat)
     core.position.z = radius * 0.72
     core.userData.targetGroup = group
-    const ring = new THREE.Mesh(getTorusGeo(radius * 1.12, radius * 0.045, 12, 72), ringMat)
+    const ring = new THREE.Mesh(getTorusGeo(radius * 1.0, radius * 0.035, 12, 72), ringMat)
     ring.userData.targetGroup = group
 
     group.add(body, core, ring)
