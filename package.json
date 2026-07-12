@@ -27,8 +27,8 @@
     "@types/three": "^0.185.1",
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^8.2.2",
-    "electron": "^32.0.1",
-    "electron-builder": "^24.13.3",
+    "electron": "^43.1.0",
+    "electron-builder": "^26.15.3",
     "typescript": "^7.0.2",
     "vite": "^5.4.11"
   },
