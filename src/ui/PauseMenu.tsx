@@ -1,4 +1,10 @@
-export default function PauseMenu({ onResume, onRestart, onExit }) {
+interface PauseMenuProps {
+  onResume: () => void
+  onRestart: () => void
+  onExit: () => void
+}
+
+export default function PauseMenu({ onResume, onRestart, onExit }: PauseMenuProps) {
   return (
     <div className="pause-menu">
       <div className="pause-title">已暂停</div>

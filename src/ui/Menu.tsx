@@ -1,9 +1,20 @@
-import { CROSSHAIR_STYLES, CROSSHAIR_COLORS, DURATIONS } from '../game/constants.js'
-import { MODES } from '../game/modes.js'
-import { getBestScore } from '../game/records.js'
-import Crosshair from './Crosshair.jsx'
+import { CROSSHAIR_STYLES, CROSSHAIR_COLORS, DURATIONS } from '../game/constants'
+import { MODES } from '../game/modes'
+import { getBestScore } from '../game/records'
+import Crosshair from './Crosshair'
+import type { Settings, Records, Mode } from '../types'
 
-function Slider({ label, value, min, max, step, onChange, fmt }) {
+interface SliderProps {
+  label: string
+  value: number
+  min: number
+  max: number
+  step: number
+  onChange: (value: number) => void
+  fmt?: (value: number) => string
+}
+
+function Slider({ label, value, min, max, step, onChange, fmt }: SliderProps) {
   return (
     <div className="slider-group">
       <div className="slider-header">
@@ -20,17 +31,23 @@ function Slider({ label, value, min, max, step, onChange, fmt }) {
   )
 }
 
-export default function Menu({ settings, onSettingsChange, onStart, records }) {
-  const update = (key, value) => onSettingsChange({ ...settings, [key]: value })
+interface MenuProps {
+  settings: Settings
+  onSettingsChange: (settings: Settings) => void
+  onStart: () => void
+  records: Records | undefined
+}
+
+export default function Menu({ settings, onSettingsChange, onStart, records }: MenuProps) {
+  const update = (key: keyof Settings, value: Settings[keyof Settings]) => onSettingsChange({ ...settings, [key]: value })
 
   return (
     <div className="menu">
       <div className="logo">AIMLAB 3D</div>
       <div className="subtitle">三维射击训练场</div>
 
-      {/* 模式选择 */}
       <div className="mode-grid">
-        {MODES.map(m => {
+        {MODES.map((m: Mode) => {
           const best = records ? getBestScore(records, m.id, settings.duration) : null
           return (
             <div
@@ -52,7 +69,6 @@ export default function Menu({ settings, onSettingsChange, onStart, records }) {
         })}
       </div>
 
-      {/* 训练设置 */}
       <div className="settings-panel">
         <div className="panel-title">训练设置</div>
         <div className="slider-row">
@@ -66,7 +82,6 @@ export default function Menu({ settings, onSettingsChange, onStart, records }) {
             onChange={v => update('cameraDistance', v)} fmt={v => v.toFixed(1)} />
         </div>
         <div className="setting-compact-row">
-          {/* 时长 */}
           <div className="setting-group">
             <span className="setting-label">时长</span>
             <div className="setting-row">
@@ -76,7 +91,6 @@ export default function Menu({ settings, onSettingsChange, onStart, records }) {
               ))}
             </div>
           </div>
-          {/* FPS 显示 */}
           <div className="setting-group">
             <span className="setting-label">FPS 显示</span>
             <div className="setting-row">
@@ -86,7 +100,6 @@ export default function Menu({ settings, onSettingsChange, onStart, records }) {
                 onClick={() => update('showFps', true)}>开启</button>
             </div>
           </div>
-          {/* 音效开关 */}
           <div className="setting-group" style={{ minWidth: 100 }}>
             <span className="setting-label">音效</span>
             <div className="setting-row">
@@ -107,7 +120,6 @@ export default function Menu({ settings, onSettingsChange, onStart, records }) {
         )}
       </div>
 
-      {/* 准星设置 */}
       <div className="settings-panel">
         <div className="panel-title">准星设置</div>
         <div className="crosshair-config">

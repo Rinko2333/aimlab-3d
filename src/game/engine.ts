@@ -1,58 +1,56 @@
-import { freshState } from './state.js'
-import { DEFAULT_SETTINGS } from './constants.js'
-import { MODE_MAP } from './modes.js'
-import { initRenderer, handleResize } from './renderer.js'
-import { buildArena } from './arena.js'
-import { resetView } from './camera.js'
-import { setupInput, teardownInput } from './input.js'
-import { spawnTarget, updateTargets, clearTargets, setTargetHighlight, setTrackingFeedback, disposeAllTargetPools } from './targets.js'
-import { shoot as doShoot, notifyStats, computeFinalStats, recordTimeline } from './scoring.js'
-import { updateParticles, clearParticles, disposeAllParticlePools } from './particles.js'
-import { sound } from './audio.js'
+import { freshState } from './state'
+import { DEFAULT_SETTINGS, STATS_NOTIFY_INTERVAL } from './constants'
+import { MODE_MAP } from './modes'
+import { initRenderer, handleResize } from './renderer'
+import { buildArena } from './arena'
+import { resetView } from './camera'
+import { setupInput, teardownInput } from './input'
+import { spawnTarget, updateTargets, clearTargets, setTargetHighlight, setTrackingFeedback, disposeAllTargetPools } from './targets'
+import { shoot as doShoot, notifyStats, computeFinalStats, recordTimeline } from './scoring'
+import { updateParticles, clearParticles, disposeAllParticlePools } from './particles'
+import { sound } from './audio'
+import type { Ctx, Settings, EngineCallbacks, Mode, ModeApi } from '../types'
 
-/**
- * 游戏引擎：管理 Three.js 场景生命周期、游戏循环、模式逻辑。
- *
- * 回调接口：
- * - onStatsUpdate(stats)         每帧调用
- * - onCountdown(value)           倒计时：3/2/1/'GO'/null
- * - onGameStart()                游戏循环开始
- * - onGameEnd(finalStats)        游戏结束
- * - onHit()                      命中目标
- * - onPointerLockChange(locked)  指针锁定状态变化
- * - onPause()                    游戏暂停
- * - onResume()                   游戏恢复
- * - onExitToMenu()               退出到菜单
- * - onError(msg)                 初始化失败
- * - onSettingsChange(settings)   设置变更（FPS 开关等）
- */
 export class GameEngine {
-  constructor(canvas, callbacks = {}) {
+  canvas: HTMLCanvasElement
+  callbacks: EngineCallbacks
+  ctx: Ctx
+  state: ReturnType<typeof freshState>
+  settings: Settings
+  _loopBound: (now: number) => void
+  _countdownTimer: ReturnType<typeof setTimeout> | null
+  _rafId: number | null
+  _pauseTime: number
+  _mode: Mode | undefined
+  _api: ModeApi | undefined
+
+  _fps: number
+  _avgFrameTime: number
+  _statsAccumulator: number
+
+  constructor(canvas: HTMLCanvasElement, callbacks: EngineCallbacks = {}) {
     this.canvas = canvas
     this.callbacks = callbacks
-    this.ctx = {}
+    this.ctx = {} as Ctx // init() 前为占位对象，init() 后填充全部 Three.js 资源
     this.state = freshState()
     this.settings = { ...DEFAULT_SETTINGS }
     this._loopBound = this._loop.bind(this)
     this._countdownTimer = null
     this._rafId = null
     this._pauseTime = 0
-    this._mode = null
-    this._api = null
+    this._mode = undefined
+    this._api = undefined
 
-    // FPS 追踪
     this._fps = 0
     this._avgFrameTime = 0
+    this._statsAccumulator = 0
   }
 
-  /**
-   * 初始化 Three.js 场景
-   */
-  init() {
+  init(): boolean {
     try {
       initRenderer(this.ctx, this.canvas)
     } catch (e) {
-      this.callbacks.onError?.('WebGL 不可用：' + (e.message || e))
+      this.callbacks.onError?.('WebGL 不可用：' + ((e as Error).message || e))
       return false
     }
     buildArena(this.ctx)
@@ -64,10 +62,7 @@ export class GameEngine {
     return true
   }
 
-  /**
-   * 更新设置（菜单中调整时调用）
-   */
-  updateSettings(settings) {
+  updateSettings(settings: Settings): void {
     this.settings = { ...settings }
     this.ctx.cameraDistance = settings.cameraDistance
     sound.setSfxVolume(settings.sfxVolume)
@@ -79,38 +74,29 @@ export class GameEngine {
     }
   }
 
-  /**
-   * 切换 FPS 显示
-   */
-  toggleFps() {
+  toggleFps(): void {
     this.settings.showFps = !this.settings.showFps
     this.callbacks.onSettingsChange?.({ ...this.settings })
   }
 
-  /**
-   * 开始一局训练（含倒计时）
-   */
-  startGame(settings) {
+  startGame(settings: Settings): void {
     this.settings = { ...settings }
     this.ctx.cameraDistance = settings.cameraDistance
     sound.setSfxVolume(settings.sfxVolume)
     sound.setBgmVolume(settings.bgmVolume)
     sound.setEnabled(settings.soundEnabled)
-    // 先清理旧状态的目标和粒子，再创建新状态
     clearTargets(this.ctx, this.state)
     clearParticles(this.ctx, this.state)
     this.state = freshState(settings.mode)
     resetView(this.ctx, settings.cameraDistance)
+    handleResize(this.ctx)
 
     this.canvas.requestPointerLock?.()
     sound.startBgm()
     this._countdown(3)
   }
 
-  /**
-   * 倒计时序列
-   */
-  _countdown(n) {
+  _countdown(n: number): void {
     sound.playCountdown(n)
     if (n > 0) {
       this.callbacks.onCountdown?.(n)
@@ -125,10 +111,7 @@ export class GameEngine {
     }
   }
 
-  /**
-   * 实际开始游戏循环
-   */
-  _beginGame() {
+  _beginGame(): void {
     this.state = freshState(this.settings.mode)
     this.state.playing = true
     this.state.startTime = performance.now()
@@ -136,6 +119,7 @@ export class GameEngine {
     this.ctx.clock.getDelta()
     this.ctx.lastFrame = performance.now()
     this._avgFrameTime = 0
+    this._statsAccumulator = 0
 
     this._mode = MODE_MAP[this.settings.mode]
     this._api = this._createApi()
@@ -143,21 +127,16 @@ export class GameEngine {
     this.callbacks.onGameStart?.()
     notifyStats(this.state, this.callbacks, this._mode, { fps: this._fps })
 
-    // 模式初始化（生成初始目标）
     this._mode?.init?.(this.ctx, this.state, this.settings, this._api)
 
     this._rafId = requestAnimationFrame(this._loopBound)
   }
 
-  /**
-   * 主游戏循环
-   */
-  _loop(now) {
+  _loop(now: number): void {
     if (!this.state.playing || this.state.paused) return
     const dt = Math.min(0.05, (now - this.ctx.lastFrame) / 1000)
     this.ctx.lastFrame = now
 
-    // FPS 计算（指数移动平均）
     if (this._avgFrameTime === 0) {
       this._avgFrameTime = dt
     } else {
@@ -165,7 +144,6 @@ export class GameEngine {
     }
     this._fps = this._avgFrameTime > 0 ? Math.round(1 / this._avgFrameTime) : 0
 
-    // 无尽模式不基于时间结束，显示已过时间
     if (this.settings.duration === 0) {
       this.state.timeLeft = (now - this.state.startTime) / 1000
     } else {
@@ -178,13 +156,10 @@ export class GameEngine {
       }
     }
 
-    // 表现趋势：每 5 秒记录一个区间
     recordTimeline(this.state, now, this._mode)
 
-    // 模式每帧逻辑（生成、tracking 检测等）
-    this._mode?.onTick?.(this.ctx, this.state, this.settings, now, dt, this._api)
+    this._mode?.onTick?.(this.ctx, this.state, this.settings, now, dt, this._api!)
 
-    // Tracking 视觉反馈
     if (this.settings.mode === 'tracking') {
       for (const t of this.state.targets) {
         if (!t.hit && !t.expired) setTrackingFeedback(t, this.state.trackingOnTargetFrame)
@@ -194,27 +169,27 @@ export class GameEngine {
     updateTargets(this.ctx, this.state, this.settings, now, dt)
     updateParticles(this.ctx, this.state, dt)
 
-    // 无尽模式：漏靶超过上限时结束
-    if (this.state.endlessGameOver) {
+    if (this.state.shouldEndGame) {
       this._endGame()
       return
     }
 
-    // 时间 < 5s 时心跳音效逐步加速
     if (this.state.timeLeft < 5 && this.state.timeLeft > 0 && this.settings.duration > 0) {
       sound.playHeartbeat(this.state.timeLeft)
     }
 
     this.ctx.renderer.render(this.ctx.scene, this.ctx.camera)
-    notifyStats(this.state, this.callbacks, this._mode, { fps: this._fps })
+
+    this._statsAccumulator += dt
+    if (this._statsAccumulator >= STATS_NOTIFY_INTERVAL) {
+      notifyStats(this.state, this.callbacks, this._mode, { fps: this._fps })
+      this._statsAccumulator = 0
+    }
 
     this._rafId = requestAnimationFrame(this._loopBound)
   }
 
-  /**
-   * 暂停游戏
-   */
-  pause() {
+  pause(): void {
     if (!this.state.playing || this.state.paused) return
     this.state.paused = true
     this.ctx.isHolding = false
@@ -228,10 +203,7 @@ export class GameEngine {
     this.callbacks.onPause?.()
   }
 
-  /**
-   * 恢复游戏
-   */
-  resume() {
+  resume(): void {
     if (!this.state.playing || !this.state.paused) return
     this.state.paused = false
     const pauseDuration = performance.now() - this._pauseTime
@@ -242,11 +214,7 @@ export class GameEngine {
     this.callbacks.onResume?.()
   }
 
-  /**
-   * 快速重开（R 键）
-   */
-  restart() {
-    // 停止当前游戏
+  restart(): void {
     this.state.playing = false
     this.state.paused = false
     if (this._countdownTimer) {
@@ -259,14 +227,10 @@ export class GameEngine {
     }
     clearTargets(this.ctx, this.state)
     clearParticles(this.ctx, this.state)
-    // 用相同设置重新开始
     this.startGame(this.settings)
   }
 
-  /**
-   * 结束游戏
-   */
-  _endGame() {
+  _endGame(): void {
     this.state.playing = false
     this.ctx.isHolding = false
     this.state.isHolding = false
@@ -282,10 +246,7 @@ export class GameEngine {
     this._renderPreview()
   }
 
-  /**
-   * 退出到菜单
-   */
-  exitToMenu() {
+  exitToMenu(): void {
     this.state.playing = false
     this.state.paused = false
     this.ctx.isHolding = false
@@ -305,19 +266,13 @@ export class GameEngine {
     this.callbacks.onExitToMenu?.()
   }
 
-  /**
-   * 射击（由 input 模块调用）
-   */
-  shoot() {
+  shoot(): void {
     if (!this.state.playing || this.state.paused) return
     sound.playShot()
     doShoot(this.ctx, this.state, this.settings, this.callbacks, this._mode, this._api, { fps: this._fps })
   }
 
-  /**
-   * 创建模式 API
-   */
-  _createApi() {
+  _createApi(): ModeApi {
     const self = this
     return {
       spawnRandom(opts) {
@@ -330,7 +285,7 @@ export class GameEngine {
         clearTargets(self.ctx, self.state)
       },
       aliveCount() {
-        return self.state.targets.filter(t => !t.hit && !t.expired).length
+        return self.state.aliveCount
       },
       setActive(t, active) {
         setTargetHighlight(t, active)
@@ -338,19 +293,13 @@ export class GameEngine {
     }
   }
 
-  /**
-   * 渲染菜单预览（静态场景）
-   */
-  _renderPreview() {
+  _renderPreview(): void {
     if (!this.ctx.renderer) return
     resetView(this.ctx, this.settings.cameraDistance)
     this.ctx.renderer.render(this.ctx.scene, this.ctx.camera)
   }
 
-  /**
-   * 销毁引擎
-   */
-  dispose() {
+  dispose(): void {
     this.state.playing = false
     this.state.paused = false
     if (this._countdownTimer) clearTimeout(this._countdownTimer)

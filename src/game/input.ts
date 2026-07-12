@@ -1,14 +1,20 @@
-import { updateCamera } from './camera.js'
-import { handleResize } from './renderer.js'
-import { SENSITIVITY_BASE } from './constants.js'
+import { updateCamera } from './camera'
+import { handleResize } from './renderer'
+import { SENSITIVITY_BASE } from './constants'
+import type { Ctx, GameState, Settings, EngineCallbacks } from '../types'
 
-/**
- * 注册所有输入事件监听器
- * @param {Object} ctx - Three.js 共享上下文
- * @param {Object} engine - GameEngine 实例
- */
-export function setupInput(ctx, engine) {
-  const onMouseMove = (e) => {
+interface EngineLike {
+  state: GameState
+  settings: Settings
+  callbacks?: EngineCallbacks
+  pause(): void
+  resume(): void
+  restart(): void
+  shoot(): void
+}
+
+export function setupInput(ctx: Ctx, engine: EngineLike): void {
+  const onMouseMove = (e: MouseEvent) => {
     if (!engine.state.playing || engine.state.paused) return
     const sens = SENSITIVITY_BASE * engine.settings.sensitivity
     ctx.yaw -= e.movementX * sens
@@ -16,23 +22,21 @@ export function setupInput(ctx, engine) {
     updateCamera(ctx)
   }
 
-  const onMouseDown = (e) => {
+  const onMouseDown = (e: MouseEvent) => {
     if (e.button !== 0) return
     if (!engine.state.playing || engine.state.paused) return
     e.preventDefault()
-    // 如果未锁定鼠标，尝试重新锁定（同时继续射击）
     if (document.pointerLockElement !== ctx.canvas) {
       ctx.canvas.requestPointerLock?.()
     }
     ctx.isHolding = true
     engine.state.isHolding = true
-    // Tracking 模式不执行点击射击，由 onTick 持续检测
     if (engine.settings.mode !== 'tracking') {
       engine.shoot()
     }
   }
 
-  const onMouseUp = (e) => {
+  const onMouseUp = (e: MouseEvent) => {
     if (e.button !== 0) return
     ctx.isHolding = false
     if (engine.state) engine.state.isHolding = false
@@ -43,13 +47,12 @@ export function setupInput(ctx, engine) {
     if (engine.callbacks?.onPointerLockChange) {
       engine.callbacks.onPointerLockChange(locked)
     }
-    // 失去锁定时自动暂停（仅在游戏中且未已暂停）
     if (!locked && engine.state.playing && !engine.state.paused) {
       engine.pause()
     }
   }
 
-  const onKeyDown = (e) => {
+  const onKeyDown = (e: KeyboardEvent) => {
     if (!engine.state.playing) return
 
     if (e.key === 'Escape') {
@@ -65,7 +68,14 @@ export function setupInput(ctx, engine) {
     }
   }
 
-  const onResize = () => handleResize(ctx)
+  let resizeRaf = 0
+  const onResize = () => {
+    if (resizeRaf) cancelAnimationFrame(resizeRaf)
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0
+      handleResize(ctx)
+    })
+  }
 
   const onVisibilityChange = () => {
     if (document.hidden && engine.state.playing && !engine.state.paused) {
@@ -82,15 +92,17 @@ export function setupInput(ctx, engine) {
   document.addEventListener('visibilitychange', onVisibilityChange)
 
   ctx._handlers = {
-    onMouseMove, onMouseDown, onMouseUp, onPointerLockChange,
-    onKeyDown, onResize, onVisibilityChange,
+    onMouseMove: onMouseMove as EventListener,
+    onMouseDown: onMouseDown as EventListener,
+    onMouseUp: onMouseUp as EventListener,
+    onPointerLockChange: onPointerLockChange as EventListener,
+    onKeyDown: onKeyDown as EventListener,
+    onResize: onResize as EventListener,
+    onVisibilityChange: onVisibilityChange as EventListener,
   }
 }
 
-/**
- * 移除所有输入事件监听器
- */
-export function teardownInput(ctx) {
+export function teardownInput(ctx: Ctx): void {
   if (!ctx._handlers) return
   const h = ctx._handlers
   document.removeEventListener('mousemove', h.onMouseMove)
@@ -100,5 +112,5 @@ export function teardownInput(ctx) {
   document.removeEventListener('keydown', h.onKeyDown)
   window.removeEventListener('resize', h.onResize)
   document.removeEventListener('visibilitychange', h.onVisibilityChange)
-  ctx._handlers = null
+  ctx._handlers = undefined
 }

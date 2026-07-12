@@ -1,29 +1,29 @@
 import * as THREE from 'three'
-import { randomDepthPosition } from './utils.js'
-import { ENDLESS_MISS_LIMIT, ENDLESS_MAX_TARGETS } from './constants.js'
-import { sound } from './audio.js'
+import { randomDepthPosition } from './utils'
+import { ENDLESS_MISS_LIMIT, ENDLESS_MAX_TARGETS } from './constants'
+import { sound } from './audio'
+import type { Mode, GameState, ModeStat, DepthStats } from '../types'
 
-/* ============================================================ *\
- *  模式系统
- *  每个模式定义以下钩子（均为可选）：
- *
- *  init(ctx, state, settings, api)               游戏开始时调用
- *  onTick(ctx, state, settings, now, dt, api)    每帧调用
- *  onShoot(ctx, state, settings)                 射击前调用（统计用）
- *  validateHit(ctx, state, settings, t) → { score, remove }  命中前校验
- *  onHit(ctx, state, settings, t, api)           命中并移除目标后调用
- *  hudExtra(state) → { label, value } | null     HUD 额外显示
- *  resultStats(state) → [{ label, value, color? }]  结算页统计
- *
- *  api 方法：
- *  spawnRandom(opts)   随机位置生成
- *  spawnAt(pos, opts)  指定位置生成
- *  clearAll()          清除所有目标
- *  aliveCount()        存活目标数
-\* ============================================================ */
+interface EndlessModeState {
+  misses: number
+  level: number
+  startTime: number
+}
 
-// -- 辅助：生成移动速度向量 --
-function makeVelocity(speed) {
+interface DepthModeState {
+  hits: DepthStats
+  shots: DepthStats
+}
+
+function getEndlessState(state: GameState): EndlessModeState {
+  return state.modeState as unknown as EndlessModeState
+}
+
+function getDepthState(state: GameState): DepthModeState {
+  return state.modeState as unknown as DepthModeState
+}
+
+function makeVelocity(speed: number): THREE.Vector3 {
   return new THREE.Vector3(
     (Math.random() - 0.5) * speed * 2,
     (Math.random() - 0.5) * speed * 0.85,
@@ -31,11 +31,9 @@ function makeVelocity(speed) {
   )
 }
 
-// 预分配的射线检测数组，避免每帧创建
-const _trackingMeshes = []
+const _trackingMeshes: THREE.Mesh[] = []
 
-// -- 辅助：深度区间 --
-function depthZone(z) {
+function depthZone(z: number): 'near' | 'mid' | 'far' {
   if (z > -6) return 'near'
   if (z > -10) return 'mid'
   return 'far'
@@ -43,20 +41,17 @@ function depthZone(z) {
 
 const DEPTH_LABELS = { near: '近', mid: '中', far: '远' }
 
-// ============================================================
-//  1. Static Flick — 单目标随机出现，命中后立刻刷新
-// ============================================================
-const flickMode = {
+const flickMode: Mode = {
   id: 'flick',
   icon: '⚡',
   title: 'Static Flick',
   desc: '单个目标随机出现，命中后立刻刷新，考验甩枪速度',
 
-  init(ctx, state, settings, api) {
+  init(_ctx, _state, _settings, api) {
     api.spawnRandom()
   },
 
-  onHit(ctx, state, settings, t, api) {
+  onHit(_ctx, _state, _settings, _t, api) {
     api.spawnRandom()
   },
 
@@ -74,25 +69,22 @@ const flickMode = {
   },
 }
 
-// ============================================================
-//  2. Gridshot 3D — 固定 3D 网格，全部命中后刷新
-// ============================================================
 const GRID_POSITIONS = [
   [-4.7, 3.8, -9.8], [0, 3.95, -11.2], [4.7, 3.8, -9.8],
   [-4.3, 1.8, -7.2], [0, 1.65, -8.8], [4.3, 1.8, -7.2],
 ]
 
-const gridMode = {
+const gridMode: Mode = {
   id: 'grid',
   icon: '◎',
   title: 'Gridshot 3D',
   desc: '6 个 3D 靶球同时出现，全部命中后刷新一批',
 
-  init(ctx, state, settings, api) {
+  init(_ctx, _state, _settings, api) {
     GRID_POSITIONS.forEach(p => api.spawnAt(new THREE.Vector3(p[0], p[1], p[2])))
   },
 
-  onHit(ctx, state, settings, t, api) {
+  onHit(_ctx, _state, _settings, _t, api) {
     if (api.aliveCount() === 0) {
       GRID_POSITIONS.forEach(p => api.spawnAt(new THREE.Vector3(p[0], p[1], p[2])))
     }
@@ -109,20 +101,17 @@ const gridMode = {
   },
 }
 
-// ============================================================
-//  3. Threeshot — 场上始终 3 个目标，命中一个刷新一个
-// ============================================================
-const threeshotMode = {
+const threeshotMode: Mode = {
   id: 'threeshot',
   icon: '◈',
   title: 'Threeshot',
   desc: '场上始终 3 个目标，命中一个立刻刷新一个',
 
-  init(ctx, state, settings, api) {
+  init(_ctx, _state, _settings, api) {
     for (let i = 0; i < 3; i++) api.spawnRandom()
   },
 
-  onHit(ctx, state, settings, t, api) {
+  onHit(_ctx, _state, _settings, _t, api) {
     api.spawnRandom()
   },
 
@@ -137,24 +126,20 @@ const threeshotMode = {
   },
 }
 
-// ============================================================
-//  4. Tracking — 目标持续移动，左键按住检测覆盖率
-// ============================================================
-const trackingMode = {
+const trackingMode: Mode = {
   id: 'tracking',
   icon: '〜',
   title: 'Tracking',
   desc: '移动靶球，左键按住追踪，按覆盖率计分',
 
-  init(ctx, state, settings, api) {
+  init(_ctx, _state, settings, api) {
     api.spawnRandom({
       velocity: makeVelocity(settings.targetSpeed),
       type: 'tracking',
     })
   },
 
-  onTick(ctx, state, settings, now, dt, api) {
-    // 持续检测准星是否覆盖目标
+  onTick(ctx, state, _settings, _now, dt, api) {
     if (ctx.isHolding) {
       state.trackingTotalTime += dt
 
@@ -184,10 +169,9 @@ const trackingMode = {
       state.trackingOnTargetFrame = false
     }
 
-    // 始终保持 1 个移动目标
     if (api.aliveCount() === 0) {
       api.spawnRandom({
-        velocity: makeVelocity(settings.targetSpeed),
+        velocity: makeVelocity(ctx.cameraDistance ? ctx.cameraDistance * 0.2 : 1.5),
         type: 'tracking',
       })
     }
@@ -203,7 +187,7 @@ const trackingMode = {
       { label: '跟枪覆盖率', value: `${coverage}%`, color: 'var(--accent)' },
       { label: '最长连续覆盖', value: `${longest}s`, color: 'var(--yellow)' },
       { label: '目标覆盖时间', value: `${onTarget}s`, color: 'var(--green)' },
-    ]
+    ] as ModeStat[]
   },
 
   hudExtra(state) {
@@ -214,20 +198,16 @@ const trackingMode = {
   },
 }
 
-// ============================================================
-//  5. Target Switching — 多目标，当前高亮，命中后切换
-// ============================================================
 const SWITCH_COUNT = 5
 
-const switchingMode = {
+const switchingMode: Mode = {
   id: 'switching',
   icon: '◇',
   title: 'Target Switching',
   desc: '多个目标同时存在，只有高亮目标计分',
 
-  init(ctx, state, settings, api) {
+  init(_ctx, state, _settings, api) {
     for (let i = 0; i < SWITCH_COUNT; i++) api.spawnRandom()
-    // 标记第一个为 active
     const alive = state.targets.filter(t => !t.hit && !t.expired)
     if (alive.length > 0) {
       alive[0].active = true
@@ -235,32 +215,29 @@ const switchingMode = {
     }
   },
 
-  validateHit(ctx, state, settings, t) {
+  validateHit(_ctx, _state, _settings, t) {
     if (t.active) return { score: true, remove: true }
-    // 命中非高亮目标：不计分，不移除，断连击
     return { score: false, remove: false }
   },
 
-  onHit(ctx, state, settings, t, api) {
-    // 选一个新的目标高亮
+  onHit(_ctx, state, _settings, _t, api) {
+    if (state.aliveCount === 0) return
     const alive = state.targets.filter(x => !x.hit && !x.expired)
-    if (alive.length > 0) {
-      const next = alive[Math.floor(Math.random() * alive.length)]
-      next.active = true
-      api.setActive(next, true)
-    }
+    const next = alive[Math.floor(Math.random() * alive.length)]
+    next.active = true
+    api.setActive(next, true)
   },
 
-  onTick(ctx, state, settings, now, dt, api) {
-    // 如果目标数量不足，补充并确保有高亮
-    const alive = state.targets.filter(t => !t.hit && !t.expired)
-    while (alive.length < SWITCH_COUNT) {
+  onTick(_ctx, state, _settings, _now, _dt, api) {
+    while (state.aliveCount < SWITCH_COUNT) {
       api.spawnRandom()
-      alive.push(state.targets[state.targets.length - 1])
     }
-    if (!alive.some(t => t.active) && alive.length > 0) {
-      alive[0].active = true
-      api.setActive(alive[0], true)
+    if (state.aliveCount > 0) {
+      const alive = state.targets.filter(t => !t.hit && !t.expired)
+      if (!alive.some(t => t.active)) {
+        alive[0].active = true
+        api.setActive(alive[0], true)
+      }
     }
   },
 
@@ -271,52 +248,56 @@ const switchingMode = {
       { label: '命中率', value: `${state.accuracy}%`, color: 'var(--green)' },
       { label: '每分钟命中', value: hpm },
       { label: '最高连击', value: state.maxCombo, color: 'var(--yellow)' },
-    ]
+    ] as ModeStat[]
   },
 }
 
-// ============================================================
-//  6. Depth Flick — 目标随机出现在不同深度
-// ============================================================
-const depthMode = {
+const depthMode: Mode = {
   id: 'depth',
   icon: '▼',
   title: 'Depth Flick',
   desc: '目标随机出现在不同深度，训练远近切换',
 
-  init(ctx, state, settings, api) {
+  init(_ctx, state, settings, api) {
+    state.modeState = { hits: { near: 0, mid: 0, far: 0 }, shots: { near: 0, mid: 0, far: 0 } }
     api.spawnAt(randomDepthPosition(settings.targetSize))
   },
 
-  onShoot(ctx, state, settings) {
-    // 记录射击时的深度区间
-    const alive = state.targets.filter(t => !t.hit && !t.expired)
-    if (alive.length > 0) {
-      const zone = depthZone(alive[0].group.position.z)
-      state.depthShots[zone]++
+  onShoot(_ctx, state, _settings) {
+    if (state.aliveCount > 0) {
+      const alive = state.targets.find(t => !t.hit && !t.expired)
+      if (alive) {
+        const ms = getDepthState(state)
+        const zone = depthZone(alive.group.position.z)
+        ms.shots[zone]++
+      }
     }
   },
 
-  onHit(ctx, state, settings, t, api) {
+  onHit(_ctx, state, settings, t, api) {
+    const ms = getDepthState(state)
     const zone = depthZone(t.group.position.z)
-    state.depthHits[zone]++
+    ms.hits[zone]++
     api.spawnAt(randomDepthPosition(settings.targetSize))
   },
 
   hudExtra(state) {
-    const alive = state.targets.filter(t => !t.hit && !t.expired)
-    if (alive.length > 0) {
-      const zone = depthZone(alive[0].group.position.z)
-      return { label: '距离', value: DEPTH_LABELS[zone] }
+    if (state.aliveCount > 0) {
+      const alive = state.targets.find(t => !t.hit && !t.expired)
+      if (alive) {
+        const zone = depthZone(alive.group.position.z)
+        return { label: '距离', value: DEPTH_LABELS[zone] }
+      }
     }
     return null
   },
 
   resultStats(state) {
-    const zones = ['near', 'mid', 'far']
+    const ms = getDepthState(state)
+    const zones: ('near' | 'mid' | 'far')[] = ['near', 'mid', 'far']
     const stats = zones.map(z => {
-      const shots = state.depthShots[z]
-      const hits = state.depthHits[z]
+      const shots = ms.shots[z]
+      const hits = ms.hits[z]
       const acc = shots > 0 ? Math.round(hits / shots * 100) : 0
       return { label: `${DEPTH_LABELS[z]}距离命中`, value: `${acc}%`, color: 'var(--accent)' }
     })
@@ -325,23 +306,20 @@ const depthMode = {
     return [
       ...stats,
       { label: '每分钟命中', value: hpm },
-    ]
+    ] as ModeStat[]
   },
 }
 
-// ============================================================
-//  7. 收缩挑战 — 靶球会缩小消失，手要快（保留原模式）
-// ============================================================
 const SPIDER_LIFE = 2500
 const SPIDER_MAX = 5
 
-const spidersMode = {
+const spidersMode: Mode = {
   id: 'spiders',
   icon: '◇',
   title: '收缩挑战',
   desc: '靶球会持续缩小消失，手要够快',
 
-  init(ctx, state, settings, api) {
+  init(_ctx, state, _settings, api) {
     const now = performance.now()
     for (let i = 0; i < 3; i++) {
       api.spawnRandom({ shrinkStart: now, life: SPIDER_LIFE })
@@ -349,7 +327,7 @@ const spidersMode = {
     state.lastSpawn = now
   },
 
-  onTick(ctx, state, settings, now, dt, api) {
+  onTick(_ctx, state, settings, now, _dt, api) {
     const spawnRate = 800 / Math.max(0.5, settings.targetSpeed)
     if (api.aliveCount() < SPIDER_MAX && now - state.lastSpawn > spawnRate) {
       api.spawnRandom({ shrinkStart: now, life: SPIDER_LIFE })
@@ -364,38 +342,33 @@ const spidersMode = {
       { label: '命中率', value: `${state.accuracy}%`, color: 'var(--green)' },
       { label: '每分钟命中', value: hpm },
       { label: '最高连击', value: state.maxCombo, color: 'var(--yellow)' },
-    ]
+    ] as ModeStat[]
   },
 }
 
-// ============================================================
-//  8. 无尽挑战 — 持续生成目标，漏靶上限即结束
-// ============================================================
-const endlessMode = {
+const endlessMode: Mode = {
   id: 'endless',
   icon: '∞',
   title: '无尽挑战',
   desc: '持续生成目标，超时消失累积遗漏上限即结束，难度随时间递增',
 
-  init(ctx, state, settings, api) {
-    state.endlessMisses = 0
-    state.endlessLevel = 1
-    state.endlessGameOver = false
-    state.endlessStartTime = performance.now()
-    const now = state.endlessStartTime
+  init(_ctx, state, _settings, api) {
+    state.modeState = { misses: 0, level: 1, startTime: performance.now() }
+    const ms = getEndlessState(state)
+    const now = ms.startTime
     for (let i = 0; i < 3; i++) {
       api.spawnRandom({ shrinkStart: now, life: 3000 })
     }
     state.lastSpawn = now
   },
 
-  onTick(ctx, state, settings, now, dt, api) {
-    const elapsed = (now - state.endlessStartTime) / 1000
-    state.endlessLevel = 1 + Math.floor(elapsed / 12)
-    const spawnRate = Math.max(350, 1100 - state.endlessLevel * 70)
-    const shrinkLife = Math.max(900, 3000 - state.endlessLevel * 120)
+  onTick(_ctx, state, _settings, now, _dt, api) {
+    const ms = getEndlessState(state)
+    const elapsed = (now - ms.startTime) / 1000
+    ms.level = 1 + Math.floor(elapsed / 12)
+    const spawnRate = Math.max(350, 1100 - ms.level * 70)
+    const shrinkLife = Math.max(900, 3000 - ms.level * 120)
 
-    // 检测超时消失
     let expiredThisFrame = 0
     for (const t of state.targets) {
       if (t.hit || t.expired) continue
@@ -408,52 +381,48 @@ const endlessMode = {
       }
     }
     if (expiredThisFrame > 0) {
-      state.endlessMisses += expiredThisFrame
+      ms.misses += expiredThisFrame
       sound.playMiss()
     }
 
-    // 生成新目标
     if (api.aliveCount() < ENDLESS_MAX_TARGETS && now - state.lastSpawn > spawnRate) {
       api.spawnRandom({ shrinkStart: now, life: shrinkLife })
       state.lastSpawn = now
     }
 
-    // 判定结束
-    if (state.endlessMisses >= ENDLESS_MISS_LIMIT) {
-      state.endlessGameOver = true
+    if (ms.misses >= ENDLESS_MISS_LIMIT) {
+      state.shouldEndGame = true
     }
   },
 
   hudExtra(state) {
-    const elapsedTime = state.playing ? Math.ceil((performance.now() - (state.endlessStartTime || 0)) / 1000) : 0
-    return { label: '漏靶', value: `${state.endlessMisses}/${ENDLESS_MISS_LIMIT}` }
+    const ms = getEndlessState(state)
+    return { label: '漏靶', value: `${ms.misses}/${ENDLESS_MISS_LIMIT}` }
   },
 
-  validateHit(ctx, state, settings, t) {
+  validateHit() {
     return { score: true, remove: true }
   },
 
-  onHit(ctx, state, settings, t, api) {
-    // 命中后立刻在当前位置生成新目标（快速补充）
-    api.spawnRandom({ shrinkStart: performance.now(), life: 3000 - (state.endlessLevel || 0) * 120 })
+  onHit(_ctx, state, _settings, _t, api) {
+    const ms = getEndlessState(state)
+    api.spawnRandom({ shrinkStart: performance.now(), life: 3000 - ms.level * 120 })
   },
 
   resultStats(state) {
+    const ms = getEndlessState(state)
     const elapsed = state.elapsedTime || 1
     const hpm = Math.round(state.hits / elapsed * 60)
     return [
       { label: '存活时间', value: `${Math.round(elapsed)}s`, color: 'var(--accent)' },
-      { label: '最高等级', value: `Lv.${state.endlessLevel || 1}`, color: 'var(--yellow)' },
-      { label: '漏靶数', value: state.endlessMisses || 0, color: state.endlessMisses >= ENDLESS_MISS_LIMIT ? 'var(--red)' : 'var(--muted)' },
+      { label: '最高等级', value: `Lv.${ms.level}`, color: 'var(--yellow)' },
+      { label: '漏靶数', value: ms.misses, color: ms.misses >= ENDLESS_MISS_LIMIT ? 'var(--red)' : 'var(--muted)' },
       { label: '每分钟命中', value: hpm, color: 'var(--green)' },
-    ]
+    ] as ModeStat[]
   },
 }
 
-// ============================================================
-//  模式注册表
-// ============================================================
-export const MODES = [
+export const MODES: Mode[] = [
   flickMode,
   gridMode,
   threeshotMode,
@@ -464,4 +433,4 @@ export const MODES = [
   endlessMode,
 ]
 
-export const MODE_MAP = Object.fromEntries(MODES.map(m => [m.id, m]))
+export const MODE_MAP: Record<string, Mode> = Object.fromEntries(MODES.map(m => [m.id, m]))

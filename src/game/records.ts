@@ -1,39 +1,27 @@
-import { RECORDS_KEY, RECORDS_VERSION } from './constants.js'
-
-/* ============================================================ *\
- *  本地历史记录 & 最佳成绩
- *  数据结构:
- *  {
- *    version: 1,
- *    best: {
- *      "grid:60": { score, accuracy, hits, grade, date }
- *    },
- *    recent: [
- *      { mode, duration, score, accuracy, hits, shots, avgReaction, fastestReaction, hitsPerMinute, maxCombo, grade, date }
- *    ]  // 最多 10 条，新的在前
- *  }
-\* ============================================================ */
+import { RECORDS_KEY, RECORDS_VERSION } from './constants'
+import type { Records, RecordEntry, BestRecord, FinalStats } from '../types'
 
 const MAX_RECENT = 10
 
-/**
- * 生成记录 key（mode:duration）
- */
-function recordKey(mode, duration) {
+function recordKey(mode: string, duration: number): string {
   return `${mode}:${duration}`
 }
 
-/**
- * 从 localStorage 读取记录，失败/损坏时返回默认空结构
- */
-export function loadRecords() {
+function _emptyRecords(): Records {
+  return {
+    version: RECORDS_VERSION,
+    best: {},
+    recent: [],
+  }
+}
+
+export function loadRecords(): Records {
   try {
     const raw = localStorage.getItem(RECORDS_KEY)
     if (!raw) return _emptyRecords()
     const data = JSON.parse(raw)
     if (!data || typeof data !== 'object') return _emptyRecords()
     if (data.version !== RECORDS_VERSION) {
-      // 版本不匹配，重置（后续可加迁移逻辑）
       return _emptyRecords()
     }
     return {
@@ -46,27 +34,21 @@ export function loadRecords() {
   }
 }
 
-/**
- * 保存记录到 localStorage
- */
-export function saveRecords(records) {
+export function saveRecords(records: Records): void {
   try {
     localStorage.setItem(RECORDS_KEY, JSON.stringify(records))
   } catch {
-    // 静默失败（隐私模式等）
+    // silent fail
   }
 }
 
-/**
- * 添加一条新记录，更新最佳成绩，返回 { records, isBest, prevBest, delta }
- */
-export function addRecord(records, finalStats) {
+export function addRecord(records: Records, finalStats: FinalStats) {
   const key = recordKey(finalStats.mode, finalStats.duration)
   const prevBest = records.best[key]
   const isBest = !prevBest || finalStats.score > prevBest.score
   const delta = prevBest ? finalStats.score - prevBest.score : 0
 
-  const entry = {
+  const entry: RecordEntry = {
     mode: finalStats.mode,
     duration: finalStats.duration,
     score: finalStats.score,
@@ -81,7 +63,6 @@ export function addRecord(records, finalStats) {
     date: new Date().toISOString(),
   }
 
-  // 更新最佳
   if (isBest) {
     records.best[key] = {
       score: entry.score,
@@ -92,7 +73,6 @@ export function addRecord(records, finalStats) {
     }
   }
 
-  // 添加到最近记录（新的在前，最多 10 条）
   records.recent.unshift(entry)
   if (records.recent.length > MAX_RECENT) {
     records.recent = records.recent.slice(0, MAX_RECENT)
@@ -101,31 +81,14 @@ export function addRecord(records, finalStats) {
   return { records, isBest, prevBest, delta }
 }
 
-/**
- * 获取指定模式+时长的最佳成绩
- */
-export function getBestScore(records, mode, duration) {
+export function getBestScore(records: Records, mode: string, duration: number): BestRecord | null {
   return records.best[recordKey(mode, duration)] || null
 }
 
-/**
- * 清空所有记录
- */
-export function clearRecords() {
+export function clearRecords(): void {
   try {
     localStorage.removeItem(RECORDS_KEY)
   } catch {
-    // 静默失败
-  }
-}
-
-/**
- * 生成空记录结构
- */
-function _emptyRecords() {
-  return {
-    version: RECORDS_VERSION,
-    best: {},
-    recent: [],
+    // silent fail
   }
 }

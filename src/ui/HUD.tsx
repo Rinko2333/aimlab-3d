@@ -1,4 +1,11 @@
-export default function HUD({ stats, showFps }) {
+import type { StatsUpdate } from '../types'
+
+interface HUDProps {
+  stats: StatsUpdate
+  showFps: boolean
+}
+
+export default function HUD({ stats, showFps }: HUDProps) {
   return (
     <div className="hud">
       <div className="hud-left">
