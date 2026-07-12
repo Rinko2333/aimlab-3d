@@ -1,8 +1,6 @@
-/**
- * 创建一局全新的游戏状态
- * @param {string} mode - 模式 ID，用于初始化模式专用字段
- */
-export function freshState(mode = '') {
+import type { GameState } from '../types'
+
+export function freshState(mode = ''): GameState {
   return {
     playing: false,
     paused: false,
@@ -20,7 +18,6 @@ export function freshState(mode = '') {
     elapsedTime: 0,
     lastSpawn: 0,
 
-    // Tracking 模式专用
     isHolding: false,
     trackingOnTarget: 0,
     trackingTotalTime: 0,
@@ -28,11 +25,9 @@ export function freshState(mode = '') {
     trackingLongestStreak: 0,
     trackingOnTargetFrame: false,
 
-    // Depth Flick 模式专用
     depthHits: { near: 0, mid: 0, far: 0 },
     depthShots: { near: 0, mid: 0, far: 0 },
 
-    // 表现趋势：每 5 秒一个区间
     timeline: [],
     _timelineInterval: 0,
     _timelineLastHits: 0,

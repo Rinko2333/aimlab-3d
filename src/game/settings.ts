@@ -1,9 +1,7 @@
-import { DEFAULT_SETTINGS, STORAGE_KEY } from './constants.js'
+import { DEFAULT_SETTINGS, STORAGE_KEY } from './constants'
+import type { Settings } from '../types'
 
-/**
- * 从 localStorage 读取设置，合并到默认值上
- */
-export function loadSettings() {
+export function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return { ...DEFAULT_SETTINGS }
@@ -14,13 +12,10 @@ export function loadSettings() {
   }
 }
 
-/**
- * 将设置保存到 localStorage
- */
-export function saveSettings(settings) {
+export function saveSettings(settings: Settings): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
   } catch {
-    // 静默失败（隐私模式等）
+    // silent fail
   }
 }

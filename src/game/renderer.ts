@@ -1,11 +1,7 @@
 import * as THREE from 'three'
+import type { Ctx } from '../types'
 
-/**
- * 初始化 Three.js renderer、scene、camera 和辅助对象
- * @param {Object} ctx - 共享上下文对象（会被原地修改）
- * @param {HTMLCanvasElement} canvas
- */
-export function initRenderer(ctx, canvas) {
+export function initRenderer(ctx: Ctx, canvas: HTMLCanvasElement): void {
   ctx.canvas = canvas
   ctx.raycaster = new THREE.Raycaster()
   ctx.center = new THREE.Vector2(0, 0)
@@ -28,7 +24,6 @@ export function initRenderer(ctx, canvas) {
   ctx.particleGroup = new THREE.Group()
   ctx.scene.add(ctx.targetGroup, ctx.particleGroup)
 
-  // 灯光
   const hemi = new THREE.HemisphereLight(0x9bdcff, 0x18202b, 1.7)
   ctx.scene.add(hemi)
   const key = new THREE.DirectionalLight(0xffffff, 2.1)
@@ -44,10 +39,7 @@ export function initRenderer(ctx, canvas) {
   ctx.roomMaterials = {}
 }
 
-/**
- * 处理窗口 / 容器尺寸变化
- */
-export function handleResize(ctx) {
+export function handleResize(ctx: Ctx): void {
   const w = ctx.canvas.clientWidth || window.innerWidth
   const h = ctx.canvas.clientHeight || window.innerHeight
   if (!ctx.renderer) return

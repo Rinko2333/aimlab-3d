@@ -1,6 +1,6 @@
-# AIMLAB 3D
+# AimLab 3D
 
-三维射击训练网页工具，基于 Three.js + React + Vite。
+三维射击训练应用，基于 Three.js + React + TypeScript + Vite + Electron。
 
 在 3D 训练场中进行瞄准训练，支持 7 种专业化训练模式、实时统计、评分等级、本地记录排行。
 
@@ -8,8 +8,9 @@
 
 - **Vite 5** — 构建工具
 - **React 18** — UI 层
+- **TypeScript** — 类型安全
 - **Three.js 0.160** — 3D 渲染（npm 依赖，不依赖 CDN）
-- 纯 JS 游戏模块 + React UI 层，通过 GameEngine 回调接口通信
+- **Electron** — 桌面应用打包
 
 ## 本地运行
 
@@ -20,12 +21,28 @@ npm run dev
 
 打开浏览器访问 `http://localhost:5173`。
 
+## Electron 开发
+
+```bash
+npm run electron:dev    # 开发模式（同时启动 Vite 和 Electron）
+npm run electron        # 启动 Electron（需先运行 npm run dev）
+```
+
 ## 构建
 
 ```bash
-npm run build      # 输出到 dist/
-npm run preview    # 本地预览构建结果
+npm run build           # 输出到 dist/（网页版本）
+npm run preview         # 本地预览构建结果
 ```
+
+## 打包桌面应用
+
+```bash
+npm run build           # 先构建 Vite 项目
+electron-packager . AimLab3D --platform=win32 --arch=x64 --out=release --icon=build/icon.ico --overwrite
+```
+
+打包产物位于 `release/AimLab3D-win32-x64/` 目录，直接运行 `AimLab3D.exe` 即可启动应用。
 
 ## 部署
 
@@ -83,35 +100,46 @@ npm run preview    # 本地预览构建结果
 
 ```
 src/
-  main.jsx              React 入口
-  App.jsx               屏幕状态管理 + 引擎生命周期
+  main.tsx              React 入口
+  App.tsx               屏幕状态管理 + 引擎生命周期
+  types/
+    index.ts            TypeScript 类型定义
   styles/
     base.css            CSS 变量、reset、容器
     menu.css            菜单、模式卡片、设置
     hud.css             HUD、准星、暂停菜单
     results.css         结算页
   game/
-    constants.js        常量、默认设置
-    state.js            游戏状态工厂
-    utils.js            工具函数
-    renderer.js         WebGL 初始化 + resize
-    arena.js            训练场地构建
-    camera.js           yaw/pitch / 视角重置
-    input.js            事件监听（鼠标/键盘/指针锁定）
-    targets.js          目标生成/移动/缩放/对象池
-    scoring.js          射击/命中/计分/统计
-    particles.js        命中特效/射线/分数浮字/对象池
-    modes.js            7 种训练模式注册表
-    engine.js           GameEngine 类（编排所有模块）
-    settings.js         localStorage 设置读写
-    records.js          localStorage 历史记录
+    constants.ts        常量、默认设置
+    state.ts            游戏状态工厂
+    utils.ts            工具函数
+    renderer.ts         WebGL 初始化 + resize
+    arena.ts            训练场地构建
+    camera.ts           yaw/pitch / 视角重置
+    input.ts            事件监听（鼠标/键盘/指针锁定）
+    targets.ts          目标生成/移动/缩放/对象池
+    scoring.ts          射击/命中/计分/统计
+    particles.ts        命中特效/射线/分数浮字/对象池
+    modes.ts            7 种训练模式注册表
+    engine.ts           GameEngine 类（编排所有模块）
+    settings.ts         localStorage 设置读写
+    records.ts          localStorage 历史记录
   ui/
-    Menu.jsx            模式选择 + 设置
-    HUD.jsx             实时统计 + FPS
-    Results.jsx         结算页（评分等级/趋势图/记录）
-    Crosshair.jsx       SVG 准星
-    Countdown.jsx       倒计时
-    PauseMenu.jsx       暂停菜单
+    Menu.tsx            模式选择 + 设置
+    HUD.tsx             实时统计 + FPS
+    Results.tsx         结算页（评分等级/趋势图/记录）
+    Crosshair.tsx       SVG 准星
+    Countdown.tsx       倒计时
+    PauseMenu.tsx       暂停菜单
+
+electron/
+  main.cjs              Electron 主进程
+
+build/
+  icon.ico              应用图标
+
+scripts/
+  generate-icon.cjs     图标生成脚本
 ```
 
 ## License

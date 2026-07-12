@@ -1,12 +1,20 @@
 {
   "name": "aimlab-3d",
-  "private": true,
+  "productName": "AimLab3D",
+  "private": false,
   "version": "0.1.0",
   "type": "module",
+  "main": "electron/main.cjs",
+  "description": "AimLab 3D - A 3D aim training game built with React and Three.js",
+  "author": "AimLab3D Team",
+  "contributors": [],
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "electron": "electron .",
+    "electron:dev": "concurrently \"npm run dev\" \"npm run electron\"",
+    "build:electron": "npm run build && electron-builder"
   },
   "dependencies": {
     "react": "^18.3.1",
@@ -14,7 +22,41 @@
     "three": "^0.160.0"
   },
   "devDependencies": {
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@types/three": "^0.185.1",
     "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^8.2.2",
+    "electron": "^32.0.1",
+    "electron-builder": "^24.13.3",
+    "typescript": "^7.0.2",
     "vite": "^5.4.11"
+  },
+  "build": {
+    "appId": "com.aimlab3d.app",
+    "productName": "AimLab3D",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "build/**/*"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico",
+      "requestedExecutionLevel": "asInvoker",
+      "signingHashAlgorithms": []
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "deleteAppDataOnUninstall": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico"
+    }
   }
 }

@@ -7,4 +7,9 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 700,
   },
+  resolve: {
+    alias: {
+      '@': '/src',
+    },
+  },
 })

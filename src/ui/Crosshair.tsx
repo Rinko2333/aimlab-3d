@@ -1,11 +1,15 @@
 import { useState, useEffect, useRef } from 'react'
+import type { Settings } from '../types'
 
-/**
- * SVG 渲染的准星，支持大小/厚度/间距/透明度/颜色/样式
- */
-export default function Crosshair({ settings, visible, hitKey }) {
+interface CrosshairProps {
+  settings: Settings
+  visible: boolean
+  hitKey: number
+}
+
+export default function Crosshair({ settings, visible, hitKey }: CrosshairProps) {
   const [hitShow, setHitShow] = useState(false)
-  const hitTimer = useRef(null)
+  const hitTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const firstRender = useRef(true)
 
   useEffect(() => {
@@ -14,7 +18,7 @@ export default function Crosshair({ settings, visible, hitKey }) {
       return
     }
     setHitShow(true)
-    clearTimeout(hitTimer.current)
+    clearTimeout(hitTimer.current!)
     hitTimer.current = setTimeout(() => setHitShow(false), 90)
   }, [hitKey])
 

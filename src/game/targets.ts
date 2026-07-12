@@ -1,7 +1,7 @@
 import * as THREE from 'three'
-import { randomTargetPosition } from './utils.js'
+import { randomTargetPosition } from './utils'
+import type { Ctx, GameState, Settings, Target, TargetSpawnOpts } from '../types'
 
-// 高亮颜色
 const COLOR_ACTIVE = 0x22c55e
 const COLOR_ACTIVE_EMISSIVE = 0x0a3d1a
 const COLOR_NORMAL = 0xef4444
@@ -9,12 +9,9 @@ const COLOR_NORMAL_EMISSIVE = 0x55070d
 const COLOR_RING_NORMAL = 0x00d9ff
 const COLOR_RING_ACTIVE = 0x22c55e
 
-/* ============================================================ *\
- *  几何体缓存：按 radius 缓存，同尺寸不重复创建
-\* ============================================================ */
-const _geoCache = new Map()
+const _geoCache = new Map<string, THREE.BufferGeometry>()
 
-function getSphereGeo(radius, ws, hs) {
+function getSphereGeo(radius: number, ws: number, hs: number): THREE.BufferGeometry {
   const key = `s_${radius.toFixed(3)}_${ws}_${hs}`
   let geo = _geoCache.get(key)
   if (!geo) {
@@ -24,7 +21,7 @@ function getSphereGeo(radius, ws, hs) {
   return geo
 }
 
-function getTorusGeo(outerR, tubeR, rs, ts) {
+function getTorusGeo(outerR: number, tubeR: number, rs: number, ts: number): THREE.BufferGeometry {
   const key = `t_${outerR.toFixed(3)}_${tubeR.toFixed(3)}_${rs}_${ts}`
   let geo = _geoCache.get(key)
   if (!geo) {
@@ -34,16 +31,12 @@ function getTorusGeo(outerR, tubeR, rs, ts) {
   return geo
 }
 
-/* ============================================================ *\
- *  目标对象池：回收 group/mesh/material，避免频繁 new/dispose
-\* ============================================================ */
-const _pool = []
+const _pool: Target[] = []
 
-function acquireTarget(ctx, radius) {
-  let t
+function acquireTarget(ctx: Ctx, radius: number): Target {
+  let t: Target
   if (_pool.length > 0) {
-    t = _pool.pop()
-    // 更新几何体引用（尺寸可能变化）
+    t = _pool.pop()!
     t.body.geometry = getSphereGeo(radius, 32, 24)
     t.core.geometry = getSphereGeo(radius * 0.34, 24, 16)
     t.ring.geometry = getTorusGeo(radius * 1.0, radius * 0.035, 12, 72)
@@ -83,7 +76,6 @@ function acquireTarget(ctx, radius) {
     ring.userData.targetRef = t
   }
 
-  // 重置状态
   t.radius = radius
   t.maxRadius = radius
   t.born = performance.now()
@@ -95,7 +87,6 @@ function acquireTarget(ctx, radius) {
   t.type = 'normal'
   t.active = false
 
-  // 重置材质到默认
   t.bodyMat.color.setHex(COLOR_NORMAL)
   t.bodyMat.emissive.setHex(COLOR_NORMAL_EMISSIVE)
   t.ringMat.color.setHex(COLOR_RING_NORMAL)
@@ -104,16 +95,13 @@ function acquireTarget(ctx, radius) {
   return t
 }
 
-function releaseTarget(ctx, t) {
+function releaseTarget(ctx: Ctx, t: Target): void {
   t.group.visible = false
   ctx.targetGroup.remove(t.group)
   _pool.push(t)
 }
 
-/**
- * 生成单个目标靶球
- */
-export function spawnTarget(ctx, state, settings, pos, opts = {}) {
+export function spawnTarget(ctx: Ctx, state: GameState, settings: Settings, pos?: THREE.Vector3, opts: TargetSpawnOpts = {}): void {
   const radius = opts.size || settings.targetSize
   const position = pos || randomTargetPosition(radius)
 
@@ -130,10 +118,7 @@ export function spawnTarget(ctx, state, settings, pos, opts = {}) {
   state.targets.push(t)
 }
 
-/**
- * 设置/取消目标高亮（Target Switching 模式专用）
- */
-export function setTargetHighlight(t, active) {
+export function setTargetHighlight(t: Target | undefined, active: boolean): void {
   if (!t) return
   t.active = active
   if (active) {
@@ -149,10 +134,7 @@ export function setTargetHighlight(t, active) {
   }
 }
 
-/**
- * 设置 tracking 目标的视觉反馈（被准星覆盖时高亮）
- */
-export function setTrackingFeedback(t, onTarget) {
+export function setTrackingFeedback(t: Target | undefined, onTarget: boolean): void {
   if (!t || t.type !== 'tracking') return
   if (onTarget) {
     t.bodyMat.emissive.setHex(0x0a4d1a)
@@ -163,10 +145,7 @@ export function setTrackingFeedback(t, onTarget) {
   }
 }
 
-/**
- * 每帧更新目标状态：朝向相机、移动、缩放、过期判定
- */
-export function updateTargets(ctx, state, settings, now, dt) {
+export function updateTargets(ctx: Ctx, state: GameState, settings: Settings, now: number, dt: number): void {
   const bounds = { x: 7.4, yMin: 0.9, yMax: 5.3, zMin: -13, zMax: -2.3 }
 
   for (const t of state.targets) {
@@ -174,7 +153,6 @@ export function updateTargets(ctx, state, settings, now, dt) {
     t.group.lookAt(ctx.camera.position)
     t.group.rotation.z += now * 0.0008
 
-    // 移动（如果有速度向量）
     if (t.velocity.lengthSq() > 0) {
       t.group.position.addScaledVector(t.velocity, dt)
       if (Math.abs(t.group.position.x) > bounds.x) {
@@ -191,7 +169,6 @@ export function updateTargets(ctx, state, settings, now, dt) {
       }
     }
 
-    // 缩小消失
     if (t.shrinkStart) {
       const p = (now - t.shrinkStart) / t.life
       const scale = Math.max(0, 1 - p)
@@ -206,10 +183,7 @@ export function updateTargets(ctx, state, settings, now, dt) {
   removeExpiredTargets(ctx, state)
 }
 
-/**
- * 移除过期目标（回收到池）
- */
-export function removeExpiredTargets(ctx, state) {
+function removeExpiredTargets(ctx: Ctx, state: GameState): void {
   state.targets = state.targets.filter(t => {
     if (!t.expired) return true
     releaseTarget(ctx, t)
@@ -218,19 +192,13 @@ export function removeExpiredTargets(ctx, state) {
   })
 }
 
-/**
- * 清除所有目标（回收到池）
- */
-export function clearTargets(ctx, state) {
+export function clearTargets(ctx: Ctx, state: GameState): void {
   if (!ctx.targetGroup) return
   state.targets.forEach(t => releaseTarget(ctx, t))
   state.targets = []
 }
 
-/**
- * 释放命中目标（供 scoring.js 调用，回收到池）
- */
-export function releaseHitTarget(ctx, state, t) {
+export function releaseHitTarget(ctx: Ctx, state: GameState, t: Target): void {
   t.hit = true
   ctx.targetGroup.remove(t.group)
   t.group.visible = false
@@ -238,13 +206,8 @@ export function releaseHitTarget(ctx, state, t) {
   state.targets = state.targets.filter(item => item !== t)
 }
 
-/**
- * 销毁所有缓存（引擎销毁时调用）
- */
-export function disposeAllTargetPools() {
-  // 清空池中的对象
+export function disposeAllTargetPools(): void {
   _pool.length = 0
-  // 释放缓存的几何体
   for (const geo of _geoCache.values()) geo.dispose()
   _geoCache.clear()
 }
