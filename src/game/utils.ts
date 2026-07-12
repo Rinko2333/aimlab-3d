@@ -2,20 +2,23 @@ import * as THREE from 'three'
 
 export function disposeObject(obj: THREE.Object3D): void {
   obj.traverse?.(child => {
-    if ((child as THREE.Mesh).geometry) (child as THREE.Mesh).geometry.dispose()
-    if ((child as THREE.Mesh).material) {
-      if ((child as THREE.Mesh).material instanceof THREE.Material) {
-        if ((child as THREE.Mesh).material.map) (child as THREE.Mesh).material.map.dispose()
-        ;(child as THREE.Mesh).material.dispose()
-      }
-    }
+    const mesh = child as THREE.Mesh
+    if (mesh.geometry) mesh.geometry.dispose()
+    disposeMaterial(mesh.material)
   })
-  if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose()
-  if ((obj as THREE.Mesh).material) {
-    if ((obj as THREE.Mesh).material instanceof THREE.Material) {
-      if ((obj as THREE.Mesh).material.map) (obj as THREE.Mesh).material.map.dispose()
-      ;(obj as THREE.Mesh).material.dispose()
+  const mesh = obj as THREE.Mesh
+  if (mesh.geometry) mesh.geometry.dispose()
+  disposeMaterial(mesh.material)
+}
+
+function disposeMaterial(mat: THREE.Material | THREE.Material[] | undefined): void {
+  if (!mat) return
+  const mats = Array.isArray(mat) ? mat : [mat]
+  for (const m of mats) {
+    if ('map' in m && (m as THREE.MeshStandardMaterial).map) {
+      ;(m as THREE.MeshStandardMaterial).map!.dispose()
     }
+    m.dispose()
   }
 }
 

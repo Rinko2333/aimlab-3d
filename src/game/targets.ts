@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { randomTargetPosition } from './utils'
+import { ARENA_BOUNDS } from './constants'
 import type { Ctx, GameState, Settings, Target, TargetSpawnOpts } from '../types'
 
 const COLOR_ACTIVE = 0x22c55e
@@ -33,7 +34,7 @@ function getTorusGeo(outerR: number, tubeR: number, rs: number, ts: number): THR
 
 const _pool: Target[] = []
 
-function acquireTarget(ctx: Ctx, radius: number): Target {
+function acquireTarget(_ctx: Ctx, radius: number): Target {
   let t: Target
   if (_pool.length > 0) {
     t = _pool.pop()!
@@ -116,6 +117,7 @@ export function spawnTarget(ctx: Ctx, state: GameState, settings: Settings, pos?
 
   ctx.targetGroup.add(t.group)
   state.targets.push(t)
+  state.aliveCount++
 }
 
 export function setTargetHighlight(t: Target | undefined, active: boolean): void {
@@ -145,8 +147,8 @@ export function setTrackingFeedback(t: Target | undefined, onTarget: boolean): v
   }
 }
 
-export function updateTargets(ctx: Ctx, state: GameState, settings: Settings, now: number, dt: number): void {
-  const bounds = { x: 7.4, yMin: 0.9, yMax: 5.3, zMin: -13, zMax: -2.3 }
+export function updateTargets(ctx: Ctx, state: GameState, _settings: Settings, now: number, dt: number): void {
+  const bounds = ARENA_BOUNDS
 
   for (const t of state.targets) {
     if (t.hit || t.expired) continue
@@ -187,6 +189,7 @@ function removeExpiredTargets(ctx: Ctx, state: GameState): void {
   state.targets = state.targets.filter(t => {
     if (!t.expired) return true
     releaseTarget(ctx, t)
+    state.aliveCount--
     state.combo = 0
     return false
   })
@@ -196,6 +199,7 @@ export function clearTargets(ctx: Ctx, state: GameState): void {
   if (!ctx.targetGroup) return
   state.targets.forEach(t => releaseTarget(ctx, t))
   state.targets = []
+  state.aliveCount = 0
 }
 
 export function releaseHitTarget(ctx: Ctx, state: GameState, t: Target): void {
@@ -204,6 +208,7 @@ export function releaseHitTarget(ctx: Ctx, state: GameState, t: Target): void {
   t.group.visible = false
   _pool.push(t)
   state.targets = state.targets.filter(item => item !== t)
+  state.aliveCount--
 }
 
 export function disposeAllTargetPools(): void {

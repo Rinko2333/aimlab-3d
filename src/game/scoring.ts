@@ -1,11 +1,13 @@
 import { spawnHitBurst, spawnMuzzleRay } from './particles'
 import { releaseHitTarget } from './targets'
 import { sound } from './audio'
-import type { Ctx, GameState, Settings, Mode, EngineCallbacks, TimelineEntry, FinalStats } from '../types'
+import { SCORING, REACTION_TIMES_MAX } from './constants'
+import type * as THREE from 'three'
+import type { Ctx, GameState, Settings, Mode, ModeApi, EngineCallbacks, TimelineEntry, FinalStats, Target } from '../types'
 
 const _raycastMeshes: THREE.Object3D[] = []
 
-export function shoot(ctx: Ctx, state: GameState, settings: Settings, callbacks: EngineCallbacks, mode: Mode | undefined, api: unknown, extra: { fps?: number } = {}): void {
+export function shoot(ctx: Ctx, state: GameState, settings: Settings, callbacks: EngineCallbacks, mode: Mode | undefined, api: ModeApi | undefined, extra: { fps?: number } = {}): void {
   if (!state.playing) return
 
   mode?.onShoot?.(ctx, state, settings)
@@ -25,7 +27,8 @@ export function shoot(ctx: Ctx, state: GameState, settings: Settings, callbacks:
 
   const hits = ctx.raycaster.intersectObjects(_raycastMeshes, false)
   if (hits.length) {
-    const ref = hits[0].object.userData.targetRef || hits[0].object.parent?.userData.targetRef
+    const ref = hits[0].object.userData.targetRef as Target | undefined
+      || hits[0].object.parent?.userData.targetRef as Target | undefined
     processHit(ctx, state, settings, callbacks, mode, api, ref)
   } else {
     state.combo = 0
@@ -36,30 +39,33 @@ export function shoot(ctx: Ctx, state: GameState, settings: Settings, callbacks:
   notifyStats(state, callbacks, mode, extra)
 }
 
-function processHit(ctx: Ctx, state: GameState, settings: Settings, callbacks: EngineCallbacks, mode: Mode | undefined, api: unknown, t: unknown): void {
-  if (!t || (t as { hit: boolean }).hit) return
+function processHit(ctx: Ctx, state: GameState, settings: Settings, callbacks: EngineCallbacks, mode: Mode | undefined, api: ModeApi | undefined, t: Target | undefined): void {
+  if (!t || t.hit) return
 
-  const target = t as { hit: boolean; radius: number; born: number; active: boolean }
-  const validation = mode?.validateHit?.(ctx, state, settings, t as never)
+  const validation = mode?.validateHit?.(ctx, state, settings, t)
     ?? { score: true, remove: true }
 
   if (validation.score) {
     state.hits++
     state.combo++
     state.maxCombo = Math.max(state.maxCombo, state.combo)
-    state.reactionTimes.push(performance.now() - target.born)
 
-    const base = 10
-    const sizeBonus = Math.round((0.8 - settings.targetSize) * 20)
-    const comboBonus = Math.min(state.combo * 2, 50)
-    const shrinkBonus = Math.max(0, Math.round((1 - target.radius / settings.targetSize) * 22))
+    if (state.reactionTimes.length >= REACTION_TIMES_MAX) {
+      state.reactionTimes.shift()
+    }
+    state.reactionTimes.push(performance.now() - t.born)
+
+    const base = SCORING.BASE_SCORE
+    const sizeBonus = Math.round((SCORING.SIZE_BONUS_REF - settings.targetSize) * SCORING.SIZE_BONUS_MULT)
+    const comboBonus = Math.min(state.combo * SCORING.COMBO_BONUS_PER, SCORING.COMBO_BONUS_MAX)
+    const shrinkBonus = Math.max(0, Math.round((1 - t.radius / settings.targetSize) * SCORING.SHRINK_BONUS_MULT))
     const gained = base + sizeBonus + comboBonus + shrinkBonus
     state.score += gained
 
     sound.playHit(settings.targetSize)
     sound.playCombo(state.combo)
 
-    spawnHitBurst(ctx, state, (t as { group: THREE.Group }).group.position, gained)
+    spawnHitBurst(ctx, state, t.group.position, gained)
     spawnMuzzleRay(ctx, state, true)
     callbacks?.onHit?.()
   } else {
@@ -70,8 +76,8 @@ function processHit(ctx: Ctx, state: GameState, settings: Settings, callbacks: E
   }
 
   if (validation.remove) {
-    mode?.onHit?.(ctx, state, settings, t as never, api as never)
-    releaseHitTarget(ctx, state, t as never)
+    mode?.onHit?.(ctx, state, settings, t, api!)
+    releaseHitTarget(ctx, state, t)
   }
 }
 

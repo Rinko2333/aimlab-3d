@@ -57,18 +57,15 @@ export interface GameState {
   trackingCurrentStreak: number
   trackingLongestStreak: number
   trackingOnTargetFrame: boolean
-  depthHits: DepthStats
-  depthShots: DepthStats
   timeline: TimelineEntry[]
   _timelineInterval: number
   _timelineLastHits: number
   _timelineLastShots: number
   _timelineLastTrackingOn: number
   _timelineLastTrackingTotal: number
-  endlessMisses?: number
-  endlessLevel?: number
-  endlessGameOver?: boolean
-  endlessStartTime?: number
+  aliveCount: number
+  shouldEndGame: boolean
+  modeState: Record<string, unknown>
   accuracy?: number
 }
 

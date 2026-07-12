@@ -92,8 +92,13 @@ export function setupInput(ctx: Ctx, engine: EngineLike): void {
   document.addEventListener('visibilitychange', onVisibilityChange)
 
   ctx._handlers = {
-    onMouseMove, onMouseDown, onMouseUp, onPointerLockChange,
-    onKeyDown, onResize, onVisibilityChange,
+    onMouseMove: onMouseMove as EventListener,
+    onMouseDown: onMouseDown as EventListener,
+    onMouseUp: onMouseUp as EventListener,
+    onPointerLockChange: onPointerLockChange as EventListener,
+    onKeyDown: onKeyDown as EventListener,
+    onResize: onResize as EventListener,
+    onVisibilityChange: onVisibilityChange as EventListener,
   }
 }
 
@@ -107,5 +112,5 @@ export function teardownInput(ctx: Ctx): void {
   document.removeEventListener('keydown', h.onKeyDown)
   window.removeEventListener('resize', h.onResize)
   document.removeEventListener('visibilitychange', h.onVisibilityChange)
-  ctx._handlers = null
+  ctx._handlers = undefined
 }

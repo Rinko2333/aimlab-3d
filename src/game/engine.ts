@@ -1,5 +1,5 @@
 import { freshState } from './state'
-import { DEFAULT_SETTINGS } from './constants'
+import { DEFAULT_SETTINGS, STATS_NOTIFY_INTERVAL } from './constants'
 import { MODE_MAP } from './modes'
 import { initRenderer, handleResize } from './renderer'
 import { buildArena } from './arena'
@@ -9,7 +9,7 @@ import { spawnTarget, updateTargets, clearTargets, setTargetHighlight, setTracki
 import { shoot as doShoot, notifyStats, computeFinalStats, recordTimeline } from './scoring'
 import { updateParticles, clearParticles, disposeAllParticlePools } from './particles'
 import { sound } from './audio'
-import type { Ctx, Settings, EngineCallbacks, Mode, ModeApi, FinalStats } from '../types'
+import type { Ctx, Settings, EngineCallbacks, Mode, ModeApi } from '../types'
 
 export class GameEngine {
   canvas: HTMLCanvasElement
@@ -17,7 +17,7 @@ export class GameEngine {
   ctx: Ctx
   state: ReturnType<typeof freshState>
   settings: Settings
-  _loopBound: () => void
+  _loopBound: (now: number) => void
   _countdownTimer: ReturnType<typeof setTimeout> | null
   _rafId: number | null
   _pauseTime: number
@@ -26,22 +26,24 @@ export class GameEngine {
 
   _fps: number
   _avgFrameTime: number
+  _statsAccumulator: number
 
   constructor(canvas: HTMLCanvasElement, callbacks: EngineCallbacks = {}) {
     this.canvas = canvas
     this.callbacks = callbacks
-    this.ctx = {} as Ctx
+    this.ctx = {} as Ctx // init() 前为占位对象，init() 后填充全部 Three.js 资源
     this.state = freshState()
     this.settings = { ...DEFAULT_SETTINGS }
     this._loopBound = this._loop.bind(this)
     this._countdownTimer = null
     this._rafId = null
     this._pauseTime = 0
-    this._mode = null
-    this._api = null
+    this._mode = undefined
+    this._api = undefined
 
     this._fps = 0
     this._avgFrameTime = 0
+    this._statsAccumulator = 0
   }
 
   init(): boolean {
@@ -117,6 +119,7 @@ export class GameEngine {
     this.ctx.clock.getDelta()
     this.ctx.lastFrame = performance.now()
     this._avgFrameTime = 0
+    this._statsAccumulator = 0
 
     this._mode = MODE_MAP[this.settings.mode]
     this._api = this._createApi()
@@ -166,7 +169,7 @@ export class GameEngine {
     updateTargets(this.ctx, this.state, this.settings, now, dt)
     updateParticles(this.ctx, this.state, dt)
 
-    if (this.state.endlessGameOver) {
+    if (this.state.shouldEndGame) {
       this._endGame()
       return
     }
@@ -176,7 +179,12 @@ export class GameEngine {
     }
 
     this.ctx.renderer.render(this.ctx.scene, this.ctx.camera)
-    notifyStats(this.state, this.callbacks, this._mode, { fps: this._fps })
+
+    this._statsAccumulator += dt
+    if (this._statsAccumulator >= STATS_NOTIFY_INTERVAL) {
+      notifyStats(this.state, this.callbacks, this._mode, { fps: this._fps })
+      this._statsAccumulator = 0
+    }
 
     this._rafId = requestAnimationFrame(this._loopBound)
   }
@@ -277,7 +285,7 @@ export class GameEngine {
         clearTargets(self.ctx, self.state)
       },
       aliveCount() {
-        return self.state.targets.filter(t => !t.hit && !t.expired).length
+        return self.state.aliveCount
       },
       setActive(t, active) {
         setTargetHighlight(t, active)

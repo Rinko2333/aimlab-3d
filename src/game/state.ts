@@ -1,6 +1,6 @@
 import type { GameState } from '../types'
 
-export function freshState(mode = ''): GameState {
+export function freshState(_mode = ''): GameState {
   return {
     playing: false,
     paused: false,
@@ -25,14 +25,15 @@ export function freshState(mode = ''): GameState {
     trackingLongestStreak: 0,
     trackingOnTargetFrame: false,
 
-    depthHits: { near: 0, mid: 0, far: 0 },
-    depthShots: { near: 0, mid: 0, far: 0 },
-
     timeline: [],
     _timelineInterval: 0,
     _timelineLastHits: 0,
     _timelineLastShots: 0,
     _timelineLastTrackingOn: 0,
     _timelineLastTrackingTotal: 0,
+
+    aliveCount: 0,
+    shouldEndGame: false,
+    modeState: {},
   }
 }

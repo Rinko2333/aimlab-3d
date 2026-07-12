@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { PARTICLES } from './constants'
 import type { Ctx, GameState, Particle } from '../types'
 
 const _particleGeo = new THREE.SphereGeometry(1, 8, 8)
@@ -91,31 +92,31 @@ const _zeroVec = new THREE.Vector3()
 
 export function spawnHitBurst(ctx: Ctx, state: GameState, position: THREE.Vector3, scoreText: number): void {
   const colors = [0xef4444, 0xf59e0b, 0x00d9ff, 0xffffff]
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < PARTICLES.HIT_BURST_COUNT; i++) {
     const p = acquireSphere(ctx)
-    const size = 0.045 + Math.random() * 0.04
+    const size = PARTICLES.HIT_BURST_MIN_SIZE + Math.random() * (PARTICLES.HIT_BURST_MAX_SIZE - PARTICLES.HIT_BURST_MIN_SIZE)
     p.mesh.position.copy(position)
     p.mesh.scale.setScalar(size)
     p.mat!.color.setHex(colors[i % colors.length])
     p.mat!.opacity = 1
 
     const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.15, Math.random() - 0.5).normalize()
-    p.velocity.copy(dir).multiplyScalar(2 + Math.random() * 4)
-    p.life = 0.55 + Math.random() * 0.35
-    p.maxLife = 0.9
+    p.velocity.copy(dir).multiplyScalar(PARTICLES.HIT_BURST_MIN_SPEED + Math.random() * (PARTICLES.HIT_BURST_MAX_SPEED - PARTICLES.HIT_BURST_MIN_SPEED))
+    p.life = PARTICLES.HIT_BURST_MIN_LIFE + Math.random() * PARTICLES.HIT_BURST_LIFE_RANGE
+    p.maxLife = PARTICLES.HIT_BURST_MAX_LIFE
     p.isSprite = false
     state.particles.push(p)
   }
 
   const sprite = acquireSprite(ctx, `+${scoreText}`)
   sprite.sprite.position.copy(position).add(_tmpUp)
-  sprite.sprite.scale.set(1.2, 0.6, 1)
+  sprite.sprite.scale.set(PARTICLES.SPRITE_SCALE, 0.6, 1)
   state.particles.push({
     mesh: sprite.sprite,
     _item: sprite,
     velocity: _tmpVel,
-    life: 0.8,
-    maxLife: 0.8,
+    life: PARTICLES.SPRITE_LIFE,
+    maxLife: PARTICLES.SPRITE_LIFE,
     isSprite: true,
   })
 }
@@ -126,15 +127,15 @@ export function spawnMuzzleRay(ctx: Ctx, state: GameState, hit: boolean): void {
 
   const from = ctx.camera.position
   ctx.camera.getWorldDirection(_tmpDir)
-  _tmpTo.copy(from).addScaledVector(_tmpDir, 15)
+  _tmpTo.copy(from).addScaledVector(_tmpDir, PARTICLES.MUZZLE_LENGTH)
 
   const item = acquireLine(ctx, from, _tmpTo, color, opacity)
   state.particles.push({
     mesh: item.line,
     _item: item,
     velocity: _zeroVec,
-    life: 0.08,
-    maxLife: 0.08,
+    life: PARTICLES.MUZZLE_LIFE,
+    maxLife: PARTICLES.MUZZLE_LIFE,
   })
 }
 
@@ -142,7 +143,7 @@ export function updateParticles(ctx: Ctx, state: GameState, dt: number): void {
   for (const p of state.particles) {
     p.life -= dt
     p.mesh.position.addScaledVector(p.velocity, dt)
-    if (!p.isSprite && p.velocity.y !== 0) p.velocity.y -= 3.2 * dt
+    if (!p.isSprite && p.velocity.y !== 0) p.velocity.y -= PARTICLES.GRAVITY * dt
     const alpha = Math.max(0, p.life / p.maxLife)
     if (p._item) {
       ;(p._item.mat as THREE.Material).opacity = alpha

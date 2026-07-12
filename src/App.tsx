@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback, Component, ReactNode } from 'react'
 import { GameEngine } from './game/engine'
 import { loadSettings, saveSettings } from './game/settings'
 import { loadRecords, saveRecords, addRecord, clearRecords as clearRecs } from './game/records'
@@ -10,6 +10,27 @@ import Crosshair from './ui/Crosshair'
 import Countdown from './ui/Countdown'
 import PauseMenu from './ui/PauseMenu'
 import type { Settings, StatsUpdate, FinalStats, Records, RecordInfo, GameScreen } from './types'
+
+class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; message: string }> {
+  state = { hasError: false, message: '' }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error.message }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="error-overlay">
+          <div className="error-icon">⚠</div>
+          <div className="error-msg">游戏运行时发生错误：{this.state.message}</div>
+          <button className="btn-big" style={{ marginTop: 16 }} onClick={() => location.reload()}>重新加载</button>
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
 
 const INITIAL_STATS: StatsUpdate = {
   score: 0, hits: 0, shots: 0, combo: 0, accuracy: 0, timeLeft: 60, maxCombo: 0,
@@ -26,7 +47,6 @@ export default function App() {
   const [stats, setStats] = useState<StatsUpdate>(INITIAL_STATS)
   const [finalStats, setFinalStats] = useState<FinalStats | null>(null)
   const [countdown, setCountdown] = useState<number | string | null>(null)
-  const [pointerLocked, setPointerLocked] = useState(false)
   const [hitKey, setHitKey] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
@@ -58,7 +78,7 @@ export default function App() {
         setScreen('results')
       },
       onHit: () => setHitKey(k => k + 1),
-      onPointerLockChange: setPointerLocked,
+      onPointerLockChange: () => {},
       onPause: () => setScreen('paused'),
       onResume: () => setScreen('playing'),
       onExitToMenu: () => setScreen('menu'),
@@ -70,7 +90,7 @@ export default function App() {
     if (!ok) {
       setError('WebGL 初始化失败，请确认浏览器支持 WebGL。')
     }
-    engine.updateSettings(settingsRef.current)
+    engine.updateSettings(settingsRef.current!)
     engineRef.current = engine
 
     return () => {
@@ -121,6 +141,7 @@ export default function App() {
   }, [])
 
   return (
+    <ErrorBoundary>
     <div className="game-container">
       <canvas ref={canvasRef} />
 
@@ -178,5 +199,6 @@ export default function App() {
         />
       )}
     </div>
+    </ErrorBoundary>
   )
 }

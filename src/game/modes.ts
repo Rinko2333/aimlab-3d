@@ -2,7 +2,26 @@ import * as THREE from 'three'
 import { randomDepthPosition } from './utils'
 import { ENDLESS_MISS_LIMIT, ENDLESS_MAX_TARGETS } from './constants'
 import { sound } from './audio'
-import type { Mode, Ctx, GameState, Settings, ModeApi, ModeStat } from '../types'
+import type { Mode, GameState, ModeStat, DepthStats } from '../types'
+
+interface EndlessModeState {
+  misses: number
+  level: number
+  startTime: number
+}
+
+interface DepthModeState {
+  hits: DepthStats
+  shots: DepthStats
+}
+
+function getEndlessState(state: GameState): EndlessModeState {
+  return state.modeState as unknown as EndlessModeState
+}
+
+function getDepthState(state: GameState): DepthModeState {
+  return state.modeState as unknown as DepthModeState
+}
 
 function makeVelocity(speed: number): THREE.Vector3 {
   return new THREE.Vector3(
@@ -202,23 +221,23 @@ const switchingMode: Mode = {
   },
 
   onHit(_ctx, state, _settings, _t, api) {
+    if (state.aliveCount === 0) return
     const alive = state.targets.filter(x => !x.hit && !x.expired)
-    if (alive.length > 0) {
-      const next = alive[Math.floor(Math.random() * alive.length)]
-      next.active = true
-      api.setActive(next, true)
-    }
+    const next = alive[Math.floor(Math.random() * alive.length)]
+    next.active = true
+    api.setActive(next, true)
   },
 
   onTick(_ctx, state, _settings, _now, _dt, api) {
-    const alive = state.targets.filter(t => !t.hit && !t.expired)
-    while (alive.length < SWITCH_COUNT) {
+    while (state.aliveCount < SWITCH_COUNT) {
       api.spawnRandom()
-      alive.push(state.targets[state.targets.length - 1])
     }
-    if (!alive.some(t => t.active) && alive.length > 0) {
-      alive[0].active = true
-      api.setActive(alive[0], true)
+    if (state.aliveCount > 0) {
+      const alive = state.targets.filter(t => !t.hit && !t.expired)
+      if (!alive.some(t => t.active)) {
+        alive[0].active = true
+        api.setActive(alive[0], true)
+      }
     }
   },
 
@@ -240,37 +259,45 @@ const depthMode: Mode = {
   desc: '目标随机出现在不同深度，训练远近切换',
 
   init(_ctx, state, settings, api) {
+    state.modeState = { hits: { near: 0, mid: 0, far: 0 }, shots: { near: 0, mid: 0, far: 0 } }
     api.spawnAt(randomDepthPosition(settings.targetSize))
   },
 
-  onShoot(_ctx, state, settings) {
-    const alive = state.targets.filter(t => !t.hit && !t.expired)
-    if (alive.length > 0) {
-      const zone = depthZone(alive[0].group.position.z)
-      state.depthShots[zone]++
+  onShoot(_ctx, state, _settings) {
+    if (state.aliveCount > 0) {
+      const alive = state.targets.find(t => !t.hit && !t.expired)
+      if (alive) {
+        const ms = getDepthState(state)
+        const zone = depthZone(alive.group.position.z)
+        ms.shots[zone]++
+      }
     }
   },
 
   onHit(_ctx, state, settings, t, api) {
+    const ms = getDepthState(state)
     const zone = depthZone(t.group.position.z)
-    state.depthHits[zone]++
+    ms.hits[zone]++
     api.spawnAt(randomDepthPosition(settings.targetSize))
   },
 
   hudExtra(state) {
-    const alive = state.targets.filter(t => !t.hit && !t.expired)
-    if (alive.length > 0) {
-      const zone = depthZone(alive[0].group.position.z)
-      return { label: '距离', value: DEPTH_LABELS[zone] }
+    if (state.aliveCount > 0) {
+      const alive = state.targets.find(t => !t.hit && !t.expired)
+      if (alive) {
+        const zone = depthZone(alive.group.position.z)
+        return { label: '距离', value: DEPTH_LABELS[zone] }
+      }
     }
     return null
   },
 
   resultStats(state) {
+    const ms = getDepthState(state)
     const zones: ('near' | 'mid' | 'far')[] = ['near', 'mid', 'far']
     const stats = zones.map(z => {
-      const shots = state.depthShots[z]
-      const hits = state.depthHits[z]
+      const shots = ms.shots[z]
+      const hits = ms.hits[z]
       const acc = shots > 0 ? Math.round(hits / shots * 100) : 0
       return { label: `${DEPTH_LABELS[z]}距离命中`, value: `${acc}%`, color: 'var(--accent)' }
     })
@@ -292,7 +319,7 @@ const spidersMode: Mode = {
   title: '收缩挑战',
   desc: '靶球会持续缩小消失，手要够快',
 
-  init(_ctx, state, settings, api) {
+  init(_ctx, state, _settings, api) {
     const now = performance.now()
     for (let i = 0; i < 3; i++) {
       api.spawnRandom({ shrinkStart: now, life: SPIDER_LIFE })
@@ -326,11 +353,9 @@ const endlessMode: Mode = {
   desc: '持续生成目标，超时消失累积遗漏上限即结束，难度随时间递增',
 
   init(_ctx, state, _settings, api) {
-    state.endlessMisses = 0
-    state.endlessLevel = 1
-    state.endlessGameOver = false
-    state.endlessStartTime = performance.now()
-    const now = state.endlessStartTime
+    state.modeState = { misses: 0, level: 1, startTime: performance.now() }
+    const ms = getEndlessState(state)
+    const now = ms.startTime
     for (let i = 0; i < 3; i++) {
       api.spawnRandom({ shrinkStart: now, life: 3000 })
     }
@@ -338,10 +363,11 @@ const endlessMode: Mode = {
   },
 
   onTick(_ctx, state, _settings, now, _dt, api) {
-    const elapsed = (now - (state.endlessStartTime || 0)) / 1000
-    state.endlessLevel = 1 + Math.floor(elapsed / 12)
-    const spawnRate = Math.max(350, 1100 - state.endlessLevel * 70)
-    const shrinkLife = Math.max(900, 3000 - state.endlessLevel * 120)
+    const ms = getEndlessState(state)
+    const elapsed = (now - ms.startTime) / 1000
+    ms.level = 1 + Math.floor(elapsed / 12)
+    const spawnRate = Math.max(350, 1100 - ms.level * 70)
+    const shrinkLife = Math.max(900, 3000 - ms.level * 120)
 
     let expiredThisFrame = 0
     for (const t of state.targets) {
@@ -355,7 +381,7 @@ const endlessMode: Mode = {
       }
     }
     if (expiredThisFrame > 0) {
-      state.endlessMisses = (state.endlessMisses || 0) + expiredThisFrame
+      ms.misses += expiredThisFrame
       sound.playMiss()
     }
 
@@ -364,14 +390,14 @@ const endlessMode: Mode = {
       state.lastSpawn = now
     }
 
-    if ((state.endlessMisses || 0) >= ENDLESS_MISS_LIMIT) {
-      state.endlessGameOver = true
+    if (ms.misses >= ENDLESS_MISS_LIMIT) {
+      state.shouldEndGame = true
     }
   },
 
   hudExtra(state) {
-    const elapsedTime = state.playing ? Math.ceil((performance.now() - (state.endlessStartTime || 0)) / 1000) : 0
-    return { label: '漏靶', value: `${state.endlessMisses || 0}/${ENDLESS_MISS_LIMIT}` }
+    const ms = getEndlessState(state)
+    return { label: '漏靶', value: `${ms.misses}/${ENDLESS_MISS_LIMIT}` }
   },
 
   validateHit() {
@@ -379,16 +405,18 @@ const endlessMode: Mode = {
   },
 
   onHit(_ctx, state, _settings, _t, api) {
-    api.spawnRandom({ shrinkStart: performance.now(), life: 3000 - (state.endlessLevel || 0) * 120 })
+    const ms = getEndlessState(state)
+    api.spawnRandom({ shrinkStart: performance.now(), life: 3000 - ms.level * 120 })
   },
 
   resultStats(state) {
+    const ms = getEndlessState(state)
     const elapsed = state.elapsedTime || 1
     const hpm = Math.round(state.hits / elapsed * 60)
     return [
       { label: '存活时间', value: `${Math.round(elapsed)}s`, color: 'var(--accent)' },
-      { label: '最高等级', value: `Lv.${state.endlessLevel || 1}`, color: 'var(--yellow)' },
-      { label: '漏靶数', value: state.endlessMisses || 0, color: (state.endlessMisses || 0) >= ENDLESS_MISS_LIMIT ? 'var(--red)' : 'var(--muted)' },
+      { label: '最高等级', value: `Lv.${ms.level}`, color: 'var(--yellow)' },
+      { label: '漏靶数', value: ms.misses, color: ms.misses >= ENDLESS_MISS_LIMIT ? 'var(--red)' : 'var(--muted)' },
       { label: '每分钟命中', value: hpm, color: 'var(--green)' },
     ] as ModeStat[]
   },
