@@ -23,32 +23,39 @@ const pngSize = 256
 
 const rawData = Buffer.alloc((pngSize * pngSize * 4) + pngSize)
 let rawOffset = 0
+
+const cx = pngSize / 2
+const cy = pngSize / 2
+
+const DOT_RADIUS = 10
+const GAP_INNER = 18
+const GAP_OUTER = 80
+const LINE_THICKNESS = 7
+
 for (let y = 0; y < pngSize; y++) {
   rawData[rawOffset++] = 0
   for (let x = 0; x < pngSize; x++) {
-    const cx = pngSize / 2
-    const cy = pngSize / 2
-    const dist = Math.sqrt((x - cx) ** 2 + (y - cy) ** 2)
-    const radius = pngSize / 3
-    
+    const dx = x - cx
+    const dy = y - cy
+    const dist = Math.sqrt(dx * dx + dy * dy)
+
+    const onCenterDot = dist < DOT_RADIUS
+    const onHorizontalLine = Math.abs(dy) < LINE_THICKNESS && Math.abs(dx) > GAP_INNER && Math.abs(dx) < GAP_OUTER
+    const onVerticalLine = Math.abs(dx) < LINE_THICKNESS && Math.abs(dy) > GAP_INNER && Math.abs(dy) < GAP_OUTER
+
     let r, g, b, a
-    if (dist < radius) {
+    if (onCenterDot || onHorizontalLine || onVerticalLine) {
       r = 0
       g = 217
       b = 255
       a = 255
-    } else if (dist < radius * 1.2) {
-      r = 34
-      g = 197
-      b = 94
-      a = Math.round(255 * (1 - (dist - radius) / (radius * 0.2)))
     } else {
       r = 9
       g = 13
       b = 19
       a = 255
     }
-    
+
     rawData[rawOffset++] = r
     rawData[rawOffset++] = g
     rawData[rawOffset++] = b
