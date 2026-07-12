@@ -68,7 +68,14 @@ export function setupInput(ctx: Ctx, engine: EngineLike): void {
     }
   }
 
-  const onResize = () => handleResize(ctx)
+  let resizeRaf = 0
+  const onResize = () => {
+    if (resizeRaf) cancelAnimationFrame(resizeRaf)
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0
+      handleResize(ctx)
+    })
+  }
 
   const onVisibilityChange = () => {
     if (document.hidden && engine.state.playing && !engine.state.paused) {

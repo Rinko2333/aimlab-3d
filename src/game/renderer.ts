@@ -40,11 +40,11 @@ export function initRenderer(ctx: Ctx, canvas: HTMLCanvasElement): void {
 }
 
 export function handleResize(ctx: Ctx): void {
-  const w = ctx.canvas.clientWidth || window.innerWidth
-  const h = ctx.canvas.clientHeight || window.innerHeight
   if (!ctx.renderer) return
+  const w = window.innerWidth
+  const h = window.innerHeight
   ctx.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-  ctx.renderer.setSize(w, h, true)
+  ctx.renderer.setSize(w, h, false)
   ctx.camera.aspect = w / h
   ctx.camera.updateProjectionMatrix()
 }

@@ -87,6 +87,7 @@ export class GameEngine {
     clearParticles(this.ctx, this.state)
     this.state = freshState(settings.mode)
     resetView(this.ctx, settings.cameraDistance)
+    handleResize(this.ctx)
 
     this.canvas.requestPointerLock?.()
     sound.startBgm()
